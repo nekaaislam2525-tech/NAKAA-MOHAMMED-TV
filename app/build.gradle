@@ -11,7 +11,7 @@ android {
         minSdk 23
         targetSdk 35
         versionCode 8
-        versionName '1.0.0'
+        versionName '1.0.8'
         buildConfigField "String", "SUPABASE_URL", "\"${System.getenv("SUPABASE_URL") ?: ""}\""
         buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", "\"${System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""}\""
     }
