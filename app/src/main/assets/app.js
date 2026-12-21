@@ -1071,6 +1071,14 @@
         }
       }
     });
+    var facebook=document.getElementById("tv-settings-facebook");
+    if(facebook)facebook.addEventListener("click",function(){
+      if(window.AndroidApp && typeof window.AndroidApp.openFacebookPage==="function") {
+        window.AndroidApp.openFacebookPage();
+      } else {
+        window.open("https://www.facebook.com/share/14yV3EzyqFg/","_blank");
+      }
+    });
     var tutorial=document.getElementById("tv-settings-tutorial");
     if(tutorial)tutorial.addEventListener("click",function(){
       showStatus("رابط الفيديو التوضيحي لم يُضف بعد. أرسل رابط الفيديو لنربطه هنا.");
