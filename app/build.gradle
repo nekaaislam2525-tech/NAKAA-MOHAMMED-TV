@@ -10,13 +10,14 @@ android {
         applicationId 'com.nakaatv'
         minSdk 23
         targetSdk 35
-        versionCode 17
-        versionName '1.1.7'
-        buildConfigField "String", "SUPABASE_URL", "\"${System.getenv("SUPABASE_URL") ?: ""}\""
-        buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", "\"${System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""}\""
+        versionCode 18
+        versionName '1.1.8'
+        buildConfigField "String", "SUPABASE_URL", "\"\${System.getenv("SUPABASE_URL") ?: ""}\""
+        buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", "\"\${System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""}\""
     }
-    dependencies {
-        implementation 'androidx.media3:media3-exoplayer:1.5.1'
-        implementation 'androidx.media3:media3-ui:1.5.1'
-    }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.5.1'
+    implementation 'androidx.media3:media3-ui:1.5.1'
 }
