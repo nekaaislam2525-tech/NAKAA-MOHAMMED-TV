@@ -178,10 +178,8 @@
       root.appendChild(panel);
     });
 
-    panels.login.appendChild(
-      el("h3", "", "تسجيل الدخول"),
+    panels.login.appendChild(el("h3", "", "تسجيل الدخول"));
     panels.login.lastChild.id = "tv-login-title";
-    );
     panels.login.appendChild(
       offlineForm(
         [
@@ -192,10 +190,8 @@
       ),
     );
 
-    panels.signup.appendChild(
-      el("h3", "", "إنشاء حساب"),
+    panels.signup.appendChild(el("h3", "", "إنشاء حساب"));
     panels.signup.lastChild.id = "tv-signup-title";
-    );
     panels.signup.appendChild(
       offlineForm(
         [
