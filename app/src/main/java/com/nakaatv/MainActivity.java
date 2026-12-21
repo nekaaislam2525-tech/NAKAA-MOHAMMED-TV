@@ -218,6 +218,22 @@ public class MainActivity extends Activity {
     }
 
     @android.webkit.JavascriptInterface
+    public void openFacebookPage() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    android.content.Intent intent = new android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://www.facebook.com/share/14yV3EzyqFg/"));
+                    startActivity(intent);
+                } catch (Exception error) {
+                    Toast.makeText(MainActivity.this, "تعذر فتح صفحة فيسبوك", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
+    @android.webkit.JavascriptInterface
     public void openLockSettings() {
         runOnUiThread(new Runnable() {
             @Override public void run() {
