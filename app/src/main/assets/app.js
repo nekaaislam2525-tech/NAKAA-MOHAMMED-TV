@@ -369,7 +369,9 @@
     if(!subscriptions.length) subList.appendChild(el("p","tv-profile-row","لا توجد اشتراكات."));
     subscriptions.forEach(function(sub){
       var row=el("article","tv-profile-row","");
-      row.appendChild(el("strong","","الخطة: "+(sub.plan_code||"—")+" — "+(sub.status||"—")));
+      row.appendChild(el("strong","","الزبون: "+(sub.display_name||"الاسم غير مسجل")));
+      if(sub.phone) row.appendChild(el("p","","الهاتف: "+sub.phone));
+      row.appendChild(el("p","","الخطة: "+(sub.plan_code||"—")+" — "+(sub.status||"—")));
       row.appendChild(el("p","","معرّف الحساب: "+(sub.user_id||"—")));
       row.appendChild(el("p","","المعرّف: "+(sub.id||"—")));
       row.appendChild(el("p","","البداية: "+(sub.starts_at||"غير محددة")+" | النهاية: "+(sub.ends_at||"غير محددة")));
@@ -389,6 +391,7 @@
     payments.forEach(function(payment){
       var row=el("article","tv-profile-row","");
       row.appendChild(el("strong","","دفع "+String(payment.amount_dzd||0)+" دج — "+(payment.status||"—")));
+      row.appendChild(el("p","","الزبون: "+(payment.display_name||"الاسم غير مسجل")+(payment.phone?" | الهاتف: "+payment.phone:"")));
       row.appendChild(el("p","","حساب: "+(payment.user_id||"—")+" | الطريقة: "+(payment.method||"—")));
       row.appendChild(el("p","","المرجع: "+(payment.reference||"—")+" | الاشتراك: "+(payment.subscription_id||"—")));
       if(payment.status==="pending") {
