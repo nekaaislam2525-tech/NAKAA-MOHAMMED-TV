@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
     private static final int PIN_ITERATIONS = 120000;
     private File appDir;
     private static final String UPDATE_MANIFEST =
-        "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json";
+        "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json?v=1.1.6";
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -734,7 +734,7 @@ public class MainActivity extends Activity {
                 if (allowed[i].equals(candidate.optString("name"))) item = candidate;
             }
             if (item == null) throw new Exception("Missing update asset: " + allowed[i]);
-            byte[] data = download(item.getString("url"));
+            byte[] data = downloadVerifiedAsset(item);
             String actual = gitBlobSha1(data);
             if (!actual.equalsIgnoreCase(item.getString("gitBlobSha1"))) {
                 throw new Exception("Update integrity check failed: " + allowed[i]);
@@ -755,6 +755,21 @@ public class MainActivity extends Activity {
         return changed;
     }
 
+    private byte[] downloadVerifiedAsset(JSONObject item) throws Exception {
+        String address = item.getString("url");
+        if (address.startsWith("https://api.github.com/")) {
+            byte[] response = download(address);
+            JSONObject apiFile = new JSONObject(new String(response, "UTF-8"));
+            if (!"base64".equalsIgnoreCase(apiFile.optString("encoding"))) {
+                throw new Exception("Unsupported GitHub asset encoding: " + item.optString("name"));
+            }
+            String encoded = apiFile.optString("content", "").replaceAll("\\s", "");
+            if (encoded.length() == 0) throw new Exception("Empty GitHub asset: " + item.optString("name"));
+            return Base64.decode(encoded, Base64.DEFAULT);
+        }
+        return download(address);
+    }
+
     private void replaceFile(File source, File target) throws Exception {
         if (target.exists() && !target.delete()) throw new Exception("Cannot replace " + target.getName());
         if (!source.renameTo(target)) throw new Exception("Cannot install " + target.getName());
@@ -766,6 +781,9 @@ public class MainActivity extends Activity {
         connection.setReadTimeout(20000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("User-Agent", "NAKAA-MOHAMMED-TV-Android");
+        connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0");
+        connection.setRequestProperty("Pragma", "no-cache");
+        connection.setRequestProperty("Accept", "application/vnd.github+json");
         try {
             int code = connection.getResponseCode();
             if (code != 200) throw new Exception("Update server HTTP " + code);
