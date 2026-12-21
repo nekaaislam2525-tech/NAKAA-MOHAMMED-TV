@@ -62,7 +62,12 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(true);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                view.evaluateJavascript("window.AndroidApp && window.AndroidApp.checkAppVersion && window.AndroidApp.checkAppVersion();", null);
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(
             new SupabaseBridge(this, BuildConfig.SUPABASE_URL,
@@ -120,6 +125,45 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    @android.webkit.JavascriptInterface
+    public void checkAppVersion() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    JSONObject manifest = new JSONObject(new String(download(UPDATE_MANIFEST), "UTF-8"));
+                    final String latest = manifest.optString("version", BuildConfig.VERSION_NAME);
+                    final String installed = BuildConfig.VERSION_NAME;
+                    final boolean available = compareVersions(latest, installed) > 0;
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (web != null) web.evaluateJavascript(
+                                "window.NAKAA_TV_UI && window.NAKAA_TV_UI.setUpdateNotice("
+                                + available + "," + JSONObject.quote(latest) + "," + JSONObject.quote(installed) + ");", null);
+                        }
+                    });
+                } catch (Exception error) {
+                    Log.w("NakaTVUpdate", "Unable to check app release version", error);
+                }
+            }
+        }).start();
+    }
+
+    private int compareVersions(String first, String second) {
+        String[] a = first.split("\\.");
+        String[] b = second.split("\\.");
+        for (int i = 0; i < Math.max(a.length, b.length); i++) {
+            int x = i < a.length ? parseVersionPart(a[i]) : 0;
+            int y = i < b.length ? parseVersionPart(b[i]) : 0;
+            if (x != y) return x > y ? 1 : -1;
+        }
+        return 0;
+    }
+
+    private int parseVersionPart(String value) {
+        String digits = value.replaceAll("[^0-9].*$", "");
+        try { return Integer.parseInt(digits); } catch (Exception ignored) { return 0; }
     }
 
     @android.webkit.JavascriptInterface
