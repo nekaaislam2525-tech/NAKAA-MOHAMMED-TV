@@ -147,6 +147,7 @@ public class SupabaseBridge {
             payload.put("ok", true);
             payload.put("profile", getProfile(userId));
             payload.put("subscriptions", getSubscriptions(userId));
+            payload.put("payments", getPayments(userId));
             payload.put("history", getWatchHistory(userId));
             payload.put("historyAvailable", true);
             payload.put("authenticated", getAccessToken().length() > 0);
@@ -385,6 +386,15 @@ public class SupabaseBridge {
             userId
         );
         return rows.length() > 0 ? rows.getJSONObject(0) : new JSONObject();
+    }
+
+    private JSONArray getPayments(String userId) throws Exception {
+        if (userId.length() == 0) return new JSONArray();
+        return getUserRows(
+            "tv_payments",
+            "id,subscription_id,amount_dzd,method,reference,status,created_at",
+            userId
+        );
     }
 
     private JSONArray getWatchHistory(String userId) throws Exception {
