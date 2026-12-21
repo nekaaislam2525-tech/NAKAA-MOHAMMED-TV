@@ -837,8 +837,31 @@
           if (favoritesOnly && at !== -1) draw();
         });
         actions.appendChild(favorite);
-        var selectedSource = directSources[0] || pageSources[0] || null;
-        var play = el("button", "tv-play-button", directSources.length ? "▶ تشغيل الفيديو" : pageSources.length ? "▶ مشاهدة البث" : "لا يوجد مصدر رسمي متاح");
+        var playableSources = directSources.concat(pageSources);
+        var selectedSource = playableSources[0] || null;
+        if (playableSources.length > 1) {
+          var sourceLabel = el("label", "tv-source-label", "اختر مصدر المشاهدة");
+          var sourceSelect = document.createElement("select");
+          sourceSelect.className = "tv-source-select";
+          sourceSelect.setAttribute("aria-label", "اختر مصدر المشاهدة");
+          playableSources.forEach(function (source, index) {
+            var option = document.createElement("option");
+            option.value = String(index);
+            option.textContent = source.source_name || ("المصدر " + (index + 1));
+            sourceSelect.appendChild(option);
+          });
+          sourceSelect.addEventListener("change", function () {
+            selectedSource = playableSources[Number(sourceSelect.value)] || null;
+            play.disabled = !selectedSource;
+            play.textContent = !selectedSource ? "لا يوجد مصدر رسمي متاح" :
+              isDirectMediaUrl(selectedSource.stream_url) ? "▶ تشغيل الفيديو" : "▶ مشاهدة البث";
+          });
+          actions.appendChild(sourceLabel);
+          actions.appendChild(sourceSelect);
+        }
+        var play = el("button", "tv-play-button", selectedSource ?
+          (isDirectMediaUrl(selectedSource.stream_url) ? "▶ تشغيل الفيديو" : "▶ مشاهدة البث") :
+          "لا يوجد مصدر رسمي متاح");
         play.type = "button";
         play.disabled = !selectedSource;
         play.addEventListener("click", function () {
