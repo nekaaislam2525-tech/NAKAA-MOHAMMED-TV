@@ -257,13 +257,167 @@
       select("login");
     });
 
-    // Keep account access near the top of the screen, immediately after the welcome panel.
-    if (main.children.length > 0) {
-      main.insertBefore(root, main.children[1] || null);
-    } else {
-      main.appendChild(root);
-    }
+    main.appendChild(root);
     select("login");
+  }
+
+
+  function isAdminSession() {
+    if (typeof window.AndroidSupabase !== "object") return false;
+    try {
+      return JSON.parse(window.AndroidSupabase.getStatus()).admin === true;
+    } catch (error) { return false; }
+  }
+
+  function addAdminSection(main) {
+    if (!main || document.getElementById("tv-admin-view")) return;
+    var root = el("section", "tv-admin-view tv-account", "");
+    root.id = "tv-admin-view";
+    root.hidden = true;
+    root.appendChild(el("h2", "", "إدارة المشتركين"));
+    root.appendChild(el("p", "tv-muted",
+      "هذه اللوحة للمسؤول فقط. يمكنك مراجعة الطلبات أو إضافة اشتراك لحساب مسجل مسبقاً."));
+    var form = el("form", "tv-admin-form", "");
+    form.id = "tv-admin-add-form";
+    form.appendChild(el("h3", "", "إضافة مشترك يدوياً"));
+    function field(labelText, name, type, placeholder) {
+      var label = el("label", "tv-field", "");
+      label.appendChild(el("span", "", labelText));
+      var input = document.createElement("input");
+      input.name = name; input.type = type; input.required = true;
+      if (placeholder) input.placeholder = placeholder;
+      label.appendChild(input); form.appendChild(label);
+      return input;
+    }
+    field("معرّف حساب المشترك (User ID)", "user_id", "text", "UUID لحساب مسجل في التطبيق");
+    var planLabel = el("label", "tv-field", "الخطة");
+    var plan = document.createElement("select"); plan.name = "plan_code";
+    [["free","مجانية"],["pro","PRO — 300 دج شهرياً"]].forEach(function(item) {
+      var option = document.createElement("option"); option.value=item[0]; option.textContent=item[1]; plan.appendChild(option);
+    });
+    planLabel.appendChild(plan); form.appendChild(planLabel);
+    var days = field("مدة الاشتراك بالأيام", "days", "number", "30");
+    days.value = "30"; days.min = "1"; days.max = "3650";
+    var addStatus = el("p", "tv-admin-status", ""); form.appendChild(addStatus);
+    var addButton = el("button", "tv-admin-button", "إضافة وتفعيل المشترك");
+    addButton.type="submit"; form.appendChild(addButton);
+    form.addEventListener("submit", function(event) {
+      event.preventDefault();
+      if (!isAdminSession() || typeof window.AndroidSupabase !== "object") {
+        addStatus.textContent="هذه العملية متاحة للمسؤول بعد تسجيل الدخول بحسابه الإداري فقط."; return;
+      }
+      addButton.disabled=true; addStatus.textContent="جارٍ إضافة الاشتراك...";
+      try {
+        var result=JSON.parse(window.AndroidSupabase.adminCreateSubscription(
+          form.elements.user_id.value.trim(), plan.value, Number(days.value)
+        ));
+        addStatus.textContent=result.ok ? "تم إنشاء الاشتراك وتفعيله." : (result.error || "تعذرت الإضافة.");
+        if(result.ok){ form.reset(); days.value="30"; refreshSessionAndCatalog(); }
+      } catch(error){ addStatus.textContent="تعذر الاتصال بالخدمة."; }
+      addButton.disabled=false;
+    });
+    root.appendChild(form);
+    root.appendChild(el("h3", "", "طلبات الاشتراك والمشتركون"));
+    var subscriptions=el("div","", ""); subscriptions.id="tv-admin-subscriptions"; root.appendChild(subscriptions);
+    root.appendChild(el("h3", "", "طلبات الدفع"));
+    var payments=el("div","", ""); payments.id="tv-admin-payments"; root.appendChild(payments);
+    main.appendChild(root);
+  }
+
+  function setupMainNavigation(main) {
+    if (!main || document.getElementById("tv-main-navigation")) return;
+    var nav=el("nav","tv-main-navigation","");
+    nav.id="tv-main-navigation"; nav.setAttribute("aria-label","التنقل الرئيسي");
+    var views=[
+      ["home","الرئيسية","tv-home-view"],
+      ["channels","القنوات","tv-channels-view"],
+      ["plans","الاشتراكات","tv-plans-view"],
+      ["account","حسابي","tv-account"],
+      ["admin","الإدارة","tv-admin-view"]
+    ];
+    function show(name) {
+      views.forEach(function(item) {
+        var view=document.getElementById(item[2]);
+        if(view) view.hidden = item[0] !== name;
+        var button=nav.querySelector('[data-main-view="'+item[0]+'"]');
+        if(button) button.setAttribute("aria-current",item[0]===name?"page":"false");
+      });
+      if(name==="admin" && !isAdminSession()) show("home");
+      window.scrollTo(0,0);
+    }
+    views.forEach(function(item) {
+      var button=el("button","tv-main-nav-button",item[1]);
+      button.type="button"; button.setAttribute("data-main-view",item[0]);
+      button.addEventListener("click",function(){show(item[0]);});
+      if(item[0]==="admin" && !isAdminSession()) button.hidden=true;
+      nav.appendChild(button);
+    });
+    main.insertBefore(nav,main.firstChild);
+    document.querySelectorAll("[data-open-main-view]").forEach(function(button){
+      button.addEventListener("click",function(){show(button.getAttribute("data-open-main-view"));});
+    });
+    show("home");
+  }
+
+  function renderAdmin(data) {
+    if (!isAdminSession()) return;
+    var subList=document.getElementById("tv-admin-subscriptions");
+    var payList=document.getElementById("tv-admin-payments");
+    if(!subList || !payList) return;
+    clear(subList); clear(payList);
+    var subscriptions=Array.isArray(data.subscriptions)?data.subscriptions:[];
+    if(!subscriptions.length) subList.appendChild(el("p","tv-profile-row","لا توجد اشتراكات."));
+    subscriptions.forEach(function(sub){
+      var row=el("article","tv-profile-row","");
+      row.appendChild(el("strong","","الخطة: "+(sub.plan_code||"—")+" — "+(sub.status||"—")));
+      row.appendChild(el("p","","معرّف الحساب: "+(sub.user_id||"—")));
+      row.appendChild(el("p","","المعرّف: "+(sub.id||"—")));
+      row.appendChild(el("p","","البداية: "+(sub.starts_at||"غير محددة")+" | النهاية: "+(sub.ends_at||"غير محددة")));
+      if(sub.status==="pending" || sub.status==="active") {
+        var activate=el("button","tv-admin-button",sub.status==="active"?"تمديد 30 يوماً":"تفعيل 30 يوماً");
+        activate.type="button"; activate.addEventListener("click",function(){adminSubscriptionAction(sub.id,"activate",30);});
+        row.appendChild(activate);
+      }
+      if(sub.status==="pending") {
+        var reject=el("button","tv-admin-button tv-admin-danger","رفض الطلب"); reject.type="button";
+        reject.addEventListener("click",function(){adminSubscriptionAction(sub.id,"reject",0);}); row.appendChild(reject);
+      }
+      subList.appendChild(row);
+    });
+    var payments=Array.isArray(data.payments)?data.payments:[];
+    if(!payments.length) payList.appendChild(el("p","tv-profile-row","لا توجد طلبات دفع."));
+    payments.forEach(function(payment){
+      var row=el("article","tv-profile-row","");
+      row.appendChild(el("strong","","دفع "+String(payment.amount_dzd||0)+" دج — "+(payment.status||"—")));
+      row.appendChild(el("p","","حساب: "+(payment.user_id||"—")+" | الطريقة: "+(payment.method||"—")));
+      row.appendChild(el("p","","المرجع: "+(payment.reference||"—")+" | الاشتراك: "+(payment.subscription_id||"—")));
+      if(payment.status==="pending") {
+        var confirm=el("button","tv-admin-button","تأكيد الدفع"); confirm.type="button";
+        confirm.addEventListener("click",function(){adminPaymentAction(payment.id,"confirm");});
+        var reject=el("button","tv-admin-button tv-admin-danger","رفض الدفع"); reject.type="button";
+        reject.addEventListener("click",function(){adminPaymentAction(payment.id,"reject");});
+        row.appendChild(confirm); row.appendChild(reject);
+      }
+      payList.appendChild(row);
+    });
+  }
+
+  function adminSubscriptionAction(id, action, days) {
+    if(!isAdminSession()) return;
+    try {
+      var result=JSON.parse(window.AndroidSupabase.adminReviewSubscription(id,action,days));
+      if(!result.ok) { alert(result.error||"تعذر تحديث الاشتراك."); return; }
+      refreshSessionAndCatalog();
+    } catch(error) { alert("تعذر الاتصال بالخدمة."); }
+  }
+
+  function adminPaymentAction(id, action) {
+    if(!isAdminSession()) return;
+    try {
+      var result=JSON.parse(window.AndroidSupabase.adminReviewPayment(id,action));
+      if(!result.ok) { alert(result.error||"تعذر تحديث الدفع."); return; }
+      refreshSessionAndCatalog();
+    } catch(error) { alert("تعذر الاتصال بالخدمة."); }
   }
 
   function activeRows(rows, field) {
@@ -321,6 +475,8 @@
     var signupTitle = document.getElementById("tv-signup-title");
     if (loginTitle) loginTitle.textContent = authenticated ? "حالة الحساب: متصل" : "تسجيل الدخول";
     if (signupTitle) signupTitle.textContent = authenticated ? "تم الاتصال بالحساب" : "إنشاء حساب";
+    var adminButton = document.querySelector('[data-main-view="admin"]');
+    if (adminButton) adminButton.hidden = !isAdminSession();
   }
 
   function openAccountTab(name) {
@@ -823,18 +979,25 @@
     if (!hasVerifiedSession()) return;
 
     try {
-      var account = JSON.parse(
-        window.AndroidSupabase.getAccount(),
-      );
-      if (account.ok) {
-        renderAccount(account);
-      }
+      var account = JSON.parse(window.AndroidSupabase.getAccount());
+      if (account.ok) renderAccount(account);
     } catch (error) {
       // Catalog remains available if account data cannot be loaded.
+    }
+    if (isAdminSession()) {
+      try {
+        var adminData = JSON.parse(window.AndroidSupabase.getAdminData());
+        if (adminData.ok) renderAdmin(adminData);
+      } catch (error) {
+        var adminSubs=document.getElementById("tv-admin-subscriptions");
+        if(adminSubs) adminSubs.textContent="تعذر تحميل لوحة الإدارة. تحقق من صلاحيات المسؤول.";
+      }
     }
   }
 
   addAccountSection(document.querySelector("main"));
+  addAdminSection(document.querySelector("main"));
+  setupMainNavigation(document.querySelector("main"));
   window.NAKAA_TV_UI = {
     renderCatalog: renderCatalog,
     renderAccount: renderAccount,
