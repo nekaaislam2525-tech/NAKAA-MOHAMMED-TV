@@ -173,7 +173,9 @@ public class MainActivity extends Activity {
             || value.equals("bein.net") || value.endsWith(".bein.net")
             || value.equals("entv.dz") || value.endsWith(".entv.dz")
             || value.equals("ennaharonline.com") || value.endsWith(".ennaharonline.com")
-            || value.equals("echoroukonline.com") || value.endsWith(".echoroukonline.com");
+            || value.equals("echoroukonline.com") || value.endsWith(".echoroukonline.com")
+            // Ennahar's official live page embeds its player through this provider.
+            || value.equals("player.dzsecurity.net");
     }
 
     public void openOfficialStream(final String streamUrl) {
