@@ -188,3 +188,13 @@
   background: #071b3d;
   font: inherit;
 }
+
+.tv-main-navigation{display:flex;gap:7px;overflow-x:auto;padding:10px;margin:0 0 18px;background:#0b2344;border:1px solid #294c7b;border-radius:14px;position:sticky;top:0;z-index:5}
+.tv-main-nav-button{flex:1 0 auto;border:1px solid #49658a;border-radius:10px;padding:11px 13px;background:#17385c;color:#fff;font:inherit;cursor:pointer}
+.tv-main-nav-button[aria-current="page"]{background:#d7ad4c;color:#071b3d;border-color:#f4cc69;font-weight:bold}
+.tv-admin-form{display:grid;gap:12px;padding:14px;margin:14px 0;border:1px solid #49658a;border-radius:12px;background:#0b2344}
+.tv-admin-form input,.tv-admin-form select{width:100%;min-height:44px;padding:10px;border:1px solid #49658a;border-radius:9px;background:#071b3d;color:#fff;font:inherit}
+.tv-admin-button{margin:6px 5px 0 0;padding:10px 13px;border:1px solid #f4cc69;border-radius:9px;background:#d7ad4c;color:#071b3d;font:inherit;font-weight:bold}
+.tv-admin-danger{border-color:#b85b5b;background:#512b3b;color:#ffe3e3}
+.tv-admin-status{color:#f4cc69;line-height:1.8}
+.tv-admin-view[hidden]{display:none!important}
