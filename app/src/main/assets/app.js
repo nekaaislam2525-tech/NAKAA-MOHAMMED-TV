@@ -844,7 +844,7 @@
         var category = categories.filter(function (item) { return item.id === channel.category_id; })[0];
         if (category) card.appendChild(el("p", "tv-muted", category.name_ar || category.name_fr || ""));
         if (channel.description_ar) card.appendChild(el("p", "", channel.description_ar));
-        card.appendChild(el("p", "tv-source-state", sourceByChannel[channel.id] ? "● صفحة البث الرسمية متاحة" : (sourcesRestricted ? "🔒 سجّل الدخول لعرض المصادر المتاحة" : "○ لا توجد صفحة بث موثقة")));
+        card.appendChild(el("p", "tv-source-state", channelSources.length ? "● " + (channelSources[0].source_name || "مصدر رسمي متاح") : (sourcesRestricted ? "🔒 سجّل الدخول لعرض المصادر المتاحة" : "○ لا يوجد مصدر رسمي متحقق منه")));
         if (channel.is_free) card.appendChild(el("p", "tv-muted", "متاحة مجاناً"));
         var actions = el("div", "tv-channel-actions", "");
         var favorite = el("button", "tv-favorite-button", favorites.indexOf(channel.id) !== -1 ? "★ محفوظة" : "☆ أضف للمفضلة");
@@ -860,10 +860,12 @@
           if (favoritesOnly && at !== -1) draw();
         });
         actions.appendChild(favorite);
-        var play = el("button", "tv-play-button", channelSources.length ? "▶ فتح البث الرسمي" : "▶ غير متاح حالياً");
+        // Resolve channel sources before constructing the button.
+        // Previously channelSources was read before its declaration, crashing draw().
+        var channelSources = sourceByChannel[channel.id] || [];
+        var play = el("button", "tv-play-button", channelSources.length ? "▶ فتح المصدر الرسمي" : "المصدر غير متاح حالياً");
         play.type = "button";
         play.disabled = false;
-        var channelSources = sourceByChannel[channel.id] || [];
         play.addEventListener("click", function () {
           if (!channelSources.length) {
             status.textContent = sourcesRestricted ? "سجّل الدخول أولاً؛ بعض مصادر البث لا تظهر للزوار حسب صلاحيات قاعدة البيانات." : "لا يتوفر لهذه القناة رابط بث رسمي أو موثق حالياً.";
@@ -872,7 +874,7 @@
           var result;
           try {
             result = JSON.parse(window.AndroidSupabase.openStream(channelSources[0].stream_url));
-            status.textContent = result.ok ? "تم فتح صفحة البث الرسمية داخل التطبيق. اضغط تشغيل داخل الصفحة إذا لم يبدأ تلقائياً." : (result.error || "تعذر فتح المصدر.");
+            status.textContent = result.ok ? "تم فتح المصدر الرسمي. قد تحتاج إلى تسجيل الدخول أو الضغط على تشغيل لدى الناشر." : (result.error || "تعذر فتح المصدر.");
           } catch (error) {
             status.textContent = "تعذر فتح المصدر الرسمي على هذا الجهاز حالياً.";
           }
