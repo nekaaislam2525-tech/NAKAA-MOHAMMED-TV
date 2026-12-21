@@ -343,7 +343,7 @@
     var category = "";
     for (var i = 0; i < categories.length; i++) {
       if (categories[i].id === channel.category_id) {
-        category = String(categories[i].name_ar || categories[i].name_fr || "");
+        category = String(categories[i].name_ar || categories[i].name_fr || "").toLowerCase();
         break;
       }
     }
@@ -364,71 +364,189 @@
     var categories = activeRows(data.categories, "sort_order");
     var channels = activeRows(data.channels, "sort_order");
     var plans = activeRows(data.plans, "code");
-    var groups = [
-      { id: "sports", label: "القنوات الرياضية", icon: "🏆" },
-      { id: "algeria", label: "القنوات الجزائرية", icon: "🇩🇿" },
-      { id: "tunisia", label: "القنوات التونسية", icon: "🇹🇳" },
-      { id: "bein", label: "قنوات beIN SPORTS", icon: "📡" }
-    ];
+    var sources = Array.isArray(data.sources) ? data.sources.filter(function (source) {
+      return source && source.active === true && typeof source.stream_url === "string" && /^https:\/\//i.test(source.stream_url);
+    }) : [];
+    var sourceByChannel = {};
+    sources.forEach(function (source) {
+      if (!sourceByChannel[source.channel_id]) sourceByChannel[source.channel_id] = [];
+      sourceByChannel[source.channel_id].push(source);
+    });
+
+    var tools = document.getElementById("tv-catalog-tools");
+    if (!tools) {
+      tools = el("section", "tv-catalog-tools", "");
+      tools.id = "tv-catalog-tools";
+      channelsView.parentNode.insertBefore(tools, channelsView);
+    }
+    clear(tools);
+    var searchLabel = el("label", "tv-search-label", "ابحث عن قناة");
+    var search = document.createElement("input");
+    search.type = "search";
+    search.id = "tv-channel-search";
+    search.placeholder = "اسم القناة أو البلد أو التصنيف...";
+    search.setAttribute("aria-label", "البحث عن قناة");
+    searchLabel.appendChild(search);
+    tools.appendChild(searchLabel);
+
     var filter = document.getElementById("tv-channel-filters");
     if (!filter) {
       filter = el("nav", "tv-channel-filters", "");
       filter.id = "tv-channel-filters";
-      channelsView.parentNode.insertBefore(filter, channelsView);
+      tools.appendChild(filter);
+    } else {
+      tools.appendChild(filter);
     }
     clear(filter);
-    clear(channelsView);
-    var channelGroups = { sports: [], algeria: [], tunisia: [], bein: [] };
-    channels.forEach(function (channel) {
-      var key = classifyChannel(channel, categories);
-      if (channelGroups[key]) channelGroups[key].push(channel);
-      // beIN channels are sports channels too, but remain separately filterable.
-      if (key === "bein") channelGroups.sports.push(channel);
-    });
+
     var status = document.getElementById("tv-channel-status");
     if (!status) {
       status = el("p", "tv-channel-status", "");
       status.id = "tv-channel-status";
-      channelsView.parentNode.insertBefore(status, channelsView);
+      tools.appendChild(status);
+    } else {
+      tools.appendChild(status);
     }
-    function showGroup(groupId) {
-      Array.prototype.forEach.call(filter.children, function (button) {
-        button.setAttribute("aria-pressed", String(button.getAttribute("data-group") === groupId));
+    var count = el("p", "tv-catalog-count", "");
+    count.id = "tv-catalog-count";
+    tools.appendChild(count);
+
+    var selected = { type: "all", value: "all" };
+    var favoritesOnly = false;
+    var favoriteKey = "nakaa_tv_favorites_v1";
+    function readFavorites() {
+      try {
+        var value = JSON.parse(localStorage.getItem(favoriteKey) || "[]");
+        return Array.isArray(value) ? value : [];
+      } catch (error) { return []; }
+    }
+    var favorites = readFavorites();
+    function saveFavorites() {
+      try { localStorage.setItem(favoriteKey, JSON.stringify(favorites)); } catch (error) {}
+    }
+
+    var quickFilters = [
+      { type: "all", value: "all", label: "🌍 كل القنوات" },
+      { type: "group", value: "sports", label: "🏆 رياضية" },
+      { type: "group", value: "algeria", label: "🇩🇿 جزائرية" },
+      { type: "group", value: "tunisia", label: "🇹🇳 تونسية" },
+      { type: "group", value: "bein", label: "📡 beIN SPORTS" },
+      { type: "favorites", value: "favorites", label: "⭐ المفضلة" }
+    ];
+    quickFilters.forEach(function (item) {
+      var button = el("button", "tv-filter-button", item.label);
+      button.type = "button";
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", function () {
+        selected = { type: item.type, value: item.value };
+        favoritesOnly = item.type === "favorites";
+        status.textContent = "";
+        draw();
       });
+      filter.appendChild(button);
+    });
+    categories.forEach(function (category) {
+      var button = el("button", "tv-filter-button tv-category-button",
+        "📂 " + (category.name_ar || category.name_fr || "تصنيف"));
+      button.type = "button";
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", function () {
+        selected = { type: "category", value: category.id };
+        favoritesOnly = false;
+        status.textContent = "";
+        draw();
+      });
+      filter.appendChild(button);
+    });
+
+    var refresh = el("button", "tv-refresh-button", "↻ تحديث القنوات");
+    refresh.type = "button";
+    refresh.addEventListener("click", function () {
+      status.textContent = "جارٍ تحديث قائمة القنوات...";
+      refreshSessionAndCatalog();
+    });
+    tools.appendChild(refresh);
+
+    function draw() {
       clear(channelsView);
-      var rows = channelGroups[groupId] || [];
+      var query = String(search.value || "").trim().toLowerCase();
+      var rows = channels.filter(function (channel) {
+        var category = categories.filter(function (item) { return item.id === channel.category_id; })[0] || {};
+        var group = classifyChannel(channel, categories);
+        var matches = selected.type === "all" ||
+          (selected.type === "group" && (group === selected.value || (selected.value === "sports" && group === "bein"))) ||
+          (selected.type === "category" && channel.category_id === selected.value) ||
+          (selected.type === "favorites" && favorites.indexOf(channel.id) !== -1);
+        if (favoritesOnly && favorites.indexOf(channel.id) === -1) matches = false;
+        var haystack = [channel.name_ar, channel.name_fr, channel.description_ar, category.name_ar, category.name_fr].join(" ").toLowerCase();
+        return matches && (!query || haystack.indexOf(query) !== -1);
+      });
+      count.textContent = "عدد القنوات: " + rows.length + " من " + channels.length +
+        " • مصادر بث موثقة: " + sources.length;
+      Array.prototype.forEach.call(filter.children, function (button) {
+        var label = button.textContent || "";
+        var isActive = false;
+        if (button.classList.contains("tv-category-button")) {
+          isActive = selected.type === "category" &&
+            button.textContent === "📂 " + (categories.filter(function (c) { return c.id === selected.value; })[0] || {}).name_ar;
+        } else {
+          var index = quickFilters.findIndex(function (item) { return item.label === label; });
+          if (index >= 0) isActive = quickFilters[index].type === selected.type && quickFilters[index].value === selected.value;
+        }
+        button.setAttribute("aria-pressed", String(isActive));
+      });
       if (!rows.length) {
-        channelsView.appendChild(el("p", "card tv-empty", groupId === "tunisia" ?
-          "لا توجد قنوات تونسية مضافة حالياً." : "لا توجد قنوات في هذا التصنيف حالياً."));
+        channelsView.appendChild(el("p", "card tv-empty", query ? "لا توجد نتائج مطابقة للبحث." : "لا توجد قنوات في هذا القسم حالياً."));
         return;
       }
       rows.forEach(function (channel) {
         var card = el("article", "card tv-channel-card", "");
         card.appendChild(renderLogo(channel));
         card.appendChild(el("h3", "", nameOf(channel) || "قناة"));
+        var category = categories.filter(function (item) { return item.id === channel.category_id; })[0];
+        if (category) card.appendChild(el("p", "tv-muted", category.name_ar || category.name_fr || ""));
         if (channel.description_ar) card.appendChild(el("p", "", channel.description_ar));
+        card.appendChild(el("p", "tv-source-state", sourceByChannel[channel.id] ? "● مصدر بث متاح" : "○ لا يوجد مصدر بث موثق"));
         if (channel.is_free) card.appendChild(el("p", "tv-muted", "متاحة مجاناً"));
-        var play = el("button", "tv-play-button", "تشغيل القناة");
-        play.type = "button";
-        play.addEventListener("click", function () {
-          status.textContent = "القناة موجودة في القائمة، لكن لا يوجد لها رابط بث موثّق في قاعدة البيانات حتى الآن.";
+        var actions = el("div", "tv-channel-actions", "");
+        var favorite = el("button", "tv-favorite-button", favorites.indexOf(channel.id) !== -1 ? "★ محفوظة" : "☆ أضف للمفضلة");
+        favorite.type = "button";
+        favorite.setAttribute("aria-pressed", String(favorites.indexOf(channel.id) !== -1));
+        favorite.addEventListener("click", function () {
+          var at = favorites.indexOf(channel.id);
+          if (at === -1) favorites.push(channel.id);
+          else favorites.splice(at, 1);
+          saveFavorites();
+          favorite.textContent = at === -1 ? "★ محفوظة" : "☆ أضف للمفضلة";
+          favorite.setAttribute("aria-pressed", String(at === -1));
+          if (favoritesOnly && at !== -1) draw();
         });
-        card.appendChild(play);
+        actions.appendChild(favorite);
+        var play = el("button", "tv-play-button", "▶ مشاهدة");
+        play.type = "button";
+        var channelSources = sourceByChannel[channel.id] || [];
+        play.disabled = channelSources.length === 0;
+        play.addEventListener("click", function () {
+          if (!channelSources.length) {
+            status.textContent = "لا يتوفر لهذه القناة رابط بث رسمي أو موثق حالياً.";
+            return;
+          }
+          var result;
+          try {
+            result = JSON.parse(window.AndroidSupabase.openStream(channelSources[0].stream_url));
+            status.textContent = result.ok ? "تم إرسال رابط القناة إلى مشغل الفيديو." : (result.error || "تعذر فتح المشغل.");
+          } catch (error) {
+            status.textContent = "ميزة تشغيل البث غير متاحة في هذا الجهاز حالياً.";
+          }
+        });
+        actions.appendChild(play);
+        card.appendChild(actions);
         channelsView.appendChild(card);
       });
     }
-    groups.forEach(function (group) {
-      var button = el("button", "tv-filter-button", group.icon + " " + group.label);
-      button.type = "button";
-      button.setAttribute("data-group", group.id);
-      button.setAttribute("aria-pressed", "false");
-      button.addEventListener("click", function () {
-        status.textContent = "";
-        showGroup(group.id);
-      });
-      filter.appendChild(button);
-    });
-    showGroup("sports");
+    search.addEventListener("input", draw);
+    draw();
+
     var planCards = [];
     plans.forEach(function (plan) {
       var card = el("article", "card", "");
