@@ -138,3 +138,53 @@
 .tv-channel-card{min-width:0}
 .tv-channel-card h3{overflow-wrap:anywhere}
 @media(max-width:420px){.tv-channel-actions{flex-direction:column}.tv-channel-actions button{width:100%}}
+
+
+.tv-subscribe-button,
+.tv-submit-payment {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  border: 1px solid #f4cc69;
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: #071b3d;
+  background: #d7ad4c;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.tv-subscribe-button:disabled,
+.tv-submit-payment:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.tv-plan-action-status,
+.tv-payment-status {
+  min-height: 1.5em;
+  color: #f4cc69;
+  line-height: 1.8;
+}
+
+.tv-payment-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #49658a;
+  text-align: right;
+}
+
+.tv-payment-form select,
+.tv-payment-form input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #49658a;
+  border-radius: 9px;
+  padding: 10px;
+  color: #fff;
+  background: #071b3d;
+  font: inherit;
+}
