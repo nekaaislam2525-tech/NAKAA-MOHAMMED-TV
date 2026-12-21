@@ -98,8 +98,15 @@ public class SupabaseBridge {
             result.put("channels", getRows("tv_channels",
                 "id,category_id,name_ar,name_fr,logo_url,description_ar,is_free,active,sort_order",
                 "sort_order.asc"));
-            result.put("sources", getRows("tv_channel_sources",
-                "id,channel_id,source_name,stream_url,quality,active", "quality.asc"));
+            // Sources are protected by existing RLS and may be hidden from anonymous visitors.
+            // Keep the public channel catalog available even when sources are not readable.
+            try {
+                result.put("sources", getRows("tv_channel_sources",
+                    "id,channel_id,source_name,stream_url,quality,active", "quality.asc"));
+            } catch (Exception sourcesRestricted) {
+                result.put("sources", new JSONArray());
+                result.put("sourcesRestricted", true);
+            }
             result.put("plans", getRows("tv_plans",
                 "code,name_ar,monthly_price_dzd,active,features", "code.asc"));
             result.put("ok", true);
