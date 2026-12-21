@@ -229,11 +229,14 @@
     );
     panels.subscriptions.appendChild(el("div", "", ""));
     panels.subscriptions.lastChild.id = "tv-subscription-list";
+    panels.subscriptions.appendChild(el("h3", "", "طلبات الدفع"));
+    panels.subscriptions.appendChild(el("div", "", ""));
+    panels.subscriptions.lastChild.id = "tv-payment-list";
     panels.subscriptions.appendChild(
       el(
         "p",
         "tv-offline",
-        "يمكنك إرسال طلب اشتراك من بطاقات الخطط. يبقى الطلب قيد المراجعة حتى تأكيد الإدارة.",
+        "طلبات الاشتراك والدفع تبقى معلّقة حتى تراجعها الإدارة وتؤكدها.",
       ),
     );
 
@@ -728,39 +731,55 @@
     var profileName = document.getElementById("tv-profile-name");
     var profilePhone = document.getElementById("tv-profile-phone");
     var subscriptionList = document.getElementById("tv-subscription-list");
+    var paymentList = document.getElementById("tv-payment-list");
     var historyList = document.getElementById("tv-watch-history-list");
-    if (!profileName || !profilePhone || !subscriptionList || !historyList) {
+    if (!profileName || !profilePhone || !subscriptionList || !paymentList || !historyList) {
       throw new Error("قسم الحساب غير مهيأ للعرض.");
     }
 
     var profile = data.profile || {};
-    profileName.textContent =
-      "الاسم الظاهر: " + (profile.display_name || "—");
-    profilePhone.textContent =
-      "رقم الهاتف: " + (profile.phone || "—");
-    clear(subscriptionList);
+    profileName.textContent = "الاسم الظاهر: " + (profile.display_name || "—");
+    profilePhone.textContent = "رقم الهاتف: " + (profile.phone || "—");
 
+    var subscriptionStates = {
+      pending: "بانتظار المراجعة",
+      active: "نشط",
+      expired: "منتهي",
+      cancelled: "ملغي",
+      rejected: "مرفوض"
+    };
+    clear(subscriptionList);
     if (!data.subscriptions.length) {
-      subscriptionList.appendChild(
-        el("p", "tv-profile-row", "لا توجد اشتراكات لعرضها."),
-      );
+      subscriptionList.appendChild(el("p", "tv-profile-row", "لا توجد اشتراكات لعرضها."));
     } else {
-    data.subscriptions.forEach(function (subscription) {
-      var row = el("div", "tv-profile-row", "");
-      row.appendChild(
-        el("strong", "", subscription.plan_code || "الخطة"),
-      );
-      row.appendChild(
-        el("p", "", "الحالة: " + (subscription.status || "—")),
-      );
-      row.appendChild(
-        el("p", "", "البداية: " + (subscription.starts_at || "—")),
-      );
-      row.appendChild(
-        el("p", "", "النهاية: " + (subscription.ends_at || "—")),
-      );
-      subscriptionList.appendChild(row);
-    });
+      data.subscriptions.forEach(function (subscription) {
+        var row = el("div", "tv-profile-row", "");
+        row.appendChild(el("strong", "", subscription.plan_code === "pro" ? "الخطة الاحترافية" : subscription.plan_code === "free" ? "الخطة المجانية" : (subscription.plan_code || "الخطة")));
+        row.appendChild(el("p", "", "الحالة: " + (subscriptionStates[subscription.status] || subscription.status || "—")));
+        row.appendChild(el("p", "", "البداية: " + (subscription.starts_at || "لم تُحدد بعد")));
+        row.appendChild(el("p", "", "النهاية: " + (subscription.ends_at || "لم تُحدد بعد")));
+        subscriptionList.appendChild(row);
+      });
+    }
+
+    var paymentStates = { pending: "بانتظار التأكيد", confirmed: "مؤكد", rejected: "مرفوض" };
+    var paymentMethods = { baridimob: "بريدي موب", ccp: "تحويل CCP", cash: "نقداً", other: "طريقة أخرى" };
+    var payments = Array.isArray(data.payments) ? data.payments : [];
+    clear(paymentList);
+    if (!payments.length) {
+      paymentList.appendChild(el("p", "tv-profile-row", "لا توجد طلبات دفع بعد."));
+    } else {
+      payments.forEach(function (payment) {
+        var row = el("div", "tv-profile-row", "");
+        row.appendChild(el("strong", "", String(payment.amount_dzd || 0) + " دج"));
+        row.appendChild(el("p", "", "الطريقة: " + (paymentMethods[payment.method] || payment.method || "—")));
+        row.appendChild(el("p", "", "الحالة: " + (paymentStates[payment.status] || payment.status || "—")));
+        if (payment.reference) row.appendChild(el("p", "", "المرجع: " + payment.reference));
+        row.appendChild(el("p", "", "التاريخ: " + (payment.created_at || "—")));
+        paymentList.appendChild(row);
+      });
+    }
+
     clear(historyList);
     var history = Array.isArray(data.history) ? data.history : [];
     if (!history.length) {
@@ -775,7 +794,6 @@
         row.appendChild(el("p", "", "مدة المشاهدة: " + Math.floor(seconds / 60) + " دقيقة"));
         historyList.appendChild(row);
       });
-    }
     }
   }
 
