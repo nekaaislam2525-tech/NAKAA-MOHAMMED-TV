@@ -675,6 +675,16 @@
       if (!sourceByChannel[source.channel_id]) sourceByChannel[source.channel_id] = [];
       sourceByChannel[source.channel_id].push(source);
     });
+    function playButtonLabel(source) {
+      if (!source) return "لا يوجد مصدر رسمي متاح";
+      if (isDirectMediaUrl(source.stream_url)) return "▶ تشغيل البث المباشر";
+      try {
+        var host = new URL(source.stream_url).hostname.toLowerCase();
+        if (host === "bein.net" || host.endsWith(".bein.net") || host === "bein.com" || host.endsWith(".bein.com")) return "فتح تطبيق beIN CONNECT الرسمي";
+      } catch (_) {}
+      return "▶ فتح مشغّل القناة الرسمي";
+    }
+
     function isOfficialPageUrl(value) {
       try {
         var host = new URL(value).hostname.toLowerCase();
@@ -853,15 +863,12 @@
           sourceSelect.addEventListener("change", function () {
             selectedSource = playableSources[Number(sourceSelect.value)] || null;
             play.disabled = !selectedSource;
-            play.textContent = !selectedSource ? "لا يوجد مصدر رسمي متاح" :
-              isDirectMediaUrl(selectedSource.stream_url) ? "▶ تشغيل الفيديو" : "▶ مشاهدة البث";
+            play.textContent = playButtonLabel(selectedSource);
           });
           actions.appendChild(sourceLabel);
           actions.appendChild(sourceSelect);
         }
-        var play = el("button", "tv-play-button", selectedSource ?
-          (isDirectMediaUrl(selectedSource.stream_url) ? "▶ تشغيل الفيديو" : "▶ مشاهدة البث") :
-          "لا يوجد مصدر رسمي متاح");
+        var play = el("button", "tv-play-button", playButtonLabel(selectedSource));
         play.type = "button";
         play.disabled = !selectedSource;
         play.addEventListener("click", function () {
