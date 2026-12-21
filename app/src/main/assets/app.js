@@ -487,8 +487,9 @@
         var label = button.textContent || "";
         var isActive = false;
         if (button.classList.contains("tv-category-button")) {
-          isActive = selected.type === "category" &&
-            button.textContent === "📂 " + (categories.filter(function (c) { return c.id === selected.value; })[0] || {}).name_ar;
+          var selectedCategory = categories.filter(function (item) { return item.id === selected.value; })[0];
+          isActive = selected.type === "category" && !!selectedCategory &&
+            button.textContent === "📂 " + (selectedCategory.name_ar || selectedCategory.name_fr || "تصنيف");
         } else {
           var index = quickFilters.findIndex(function (item) { return item.label === label; });
           if (index >= 0) isActive = quickFilters[index].type === selected.type && quickFilters[index].value === selected.value;
@@ -525,7 +526,6 @@
         var play = el("button", "tv-play-button", "↗ فتح البث الرسمي");
         play.type = "button";
         var channelSources = sourceByChannel[channel.id] || [];
-        play.disabled = channelSources.length === 0;
         play.addEventListener("click", function () {
           if (!channelSources.length) {
             status.textContent = "لا يتوفر لهذه القناة رابط بث رسمي أو موثق حالياً.";
