@@ -659,14 +659,40 @@
     }) : [];
     // Public official broadcaster pages remain available even if RLS hides the source table from anonymous visitors.
     var officialFallbacks = [
-      { channelName: "الجزيرة الإنجليزية", source_name: "صفحة البث الرسمية", stream_url: "https://www.aljazeera.com/video/live/" },
-      { channelName: "يورونيوز", source_name: "صفحة البث الرسمية", stream_url: "https://www.euronews.com/live" },
-      { channelName: "NHK World Japan", source_name: "صفحة البث الرسمية", stream_url: "https://www3.nhk.or.jp/nhkworld/en/live_tv/" }
+      { channelName: "الجزيرة الإنجليزية", source_name: "الجزيرة — البث الرسمي", stream_url: "https://www.aljazeera.com/video/live/" },
+      { channelName: "يورونيوز", source_name: "Euronews — البث الرسمي", stream_url: "https://www.euronews.com/live" },
+      { channelName: "NHK World Japan", source_name: "NHK World — البث الرسمي", stream_url: "https://www3.nhk.or.jp/nhkworld/en/live_tv/" }
     ];
+    channels.forEach(function (channel) {
+      var channelName = String(channel.name_ar || channel.name_fr || "").toLowerCase();
+      var group = classifyChannel(channel, categories);
+      if (group === "bein") {
+        officialFallbacks.push({
+          channelId: channel.id,
+          source_name: "بوابة beIN CONNECT الرسمية — تتطلب اشتراكاً",
+          stream_url: "https://connect.bein.com/en/live/html/"
+        });
+      }
+      if (/القناة الأولى|التلفزيون الجزائري|programme national|tv ?1|الأولى/.test(channelName)) {
+        officialFallbacks.push({
+          channelId: channel.id,
+          source_name: "التلفزيون الجزائري — TV1 الرسمية",
+          stream_url: "https://www.entv.dz/ar/tv1"
+        });
+      } else if (/canal alg[eé]rie|كانال ألجيري|قناة الجزائر|tv ?2/.test(channelName)) {
+        officialFallbacks.push({
+          channelId: channel.id,
+          source_name: "التلفزيون الجزائري — Canal Algérie الرسمية",
+          stream_url: "https://www.entv.dz/ar/tv2"
+        });
+      }
+    });
     officialFallbacks.forEach(function (fallback) {
-      var channel = channels.filter(function (item) {
-        return String(item.name_ar || "").toLowerCase() === fallback.channelName.toLowerCase();
-      })[0];
+      var channel = fallback.channelId
+        ? channels.filter(function (item) { return item.id === fallback.channelId; })[0]
+        : channels.filter(function (item) {
+            return String(item.name_ar || item.name_fr || "").toLowerCase() === fallback.channelName.toLowerCase();
+          })[0];
       if (channel && !sources.some(function (source) { return source.channel_id === channel.id; })) {
         sources.push({
           id: "official-" + channel.id,
@@ -834,8 +860,9 @@
           if (favoritesOnly && at !== -1) draw();
         });
         actions.appendChild(favorite);
-        var play = el("button", "tv-play-button", "▶ مشاهدة مباشرة");
+        var play = el("button", "tv-play-button", channelSources.length ? "▶ فتح البث الرسمي" : "▶ غير متاح حالياً");
         play.type = "button";
+        play.disabled = false;
         var channelSources = sourceByChannel[channel.id] || [];
         play.addEventListener("click", function () {
           if (!channelSources.length) {
