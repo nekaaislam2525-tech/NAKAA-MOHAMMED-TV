@@ -100,3 +100,15 @@
   .tv-account { padding: 14px; }
   .tv-nav button { flex: 1 1 42%; }
 }
+
+.tv-logout {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  border: 1px solid #b85b5b;
+  border-radius: 9px;
+  padding: 11px 14px;
+  color: #ffe3e3;
+  background: #512b3b;
+  font: inherit;
+}
