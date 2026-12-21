@@ -839,6 +839,7 @@
       }
       rows.forEach(function (channel) {
         var card = el("article", "card tv-channel-card", "");
+        var channelSources = sourceByChannel[channel.id] || [];
         card.appendChild(renderLogo(channel));
         card.appendChild(el("h3", "", nameOf(channel) || "قناة"));
         var category = categories.filter(function (item) { return item.id === channel.category_id; })[0];
@@ -860,9 +861,6 @@
           if (favoritesOnly && at !== -1) draw();
         });
         actions.appendChild(favorite);
-        // Resolve channel sources before constructing the button.
-        // Previously channelSources was read before its declaration, crashing draw().
-        var channelSources = sourceByChannel[channel.id] || [];
         var play = el("button", "tv-play-button", channelSources.length ? "▶ فتح المصدر الرسمي" : "المصدر غير متاح حالياً");
         play.type = "button";
         play.disabled = false;
