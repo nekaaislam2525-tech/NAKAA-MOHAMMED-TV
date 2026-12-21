@@ -678,7 +678,7 @@
     function isOfficialPageUrl(value) {
       try {
         var host = new URL(value).hostname.toLowerCase();
-        return ["aljazeera.com","euronews.com","nhk.or.jp","bein.com","bein.net","entv.dz","ennaharonline.com","echoroukonline.com","youtube.com","youtube-nocookie.com"].some(function (domain) {
+        return ["aljazeera.com","euronews.com","nhk.or.jp","bein.com","bein.net","entv.dz","ennaharonline.com","echoroukonline.com","youtube.com","youtube-nocookie.com","shahid.mbc.net"].some(function (domain) {
           return host === domain || host.endsWith("." + domain);
         });
       } catch (_) { return false; }
