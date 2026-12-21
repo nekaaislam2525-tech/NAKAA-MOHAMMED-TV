@@ -666,14 +666,20 @@
         return false;
       }
     }
-    var playableSources = sources.filter(function (source) {
-      return isDirectMediaUrl(source.stream_url);
-    });
     var sourceByChannel = {};
-    playableSources.forEach(function (source) {
+    sources.forEach(function (source) {
+      // The native bridge independently checks the official-host allowlist.
       if (!sourceByChannel[source.channel_id]) sourceByChannel[source.channel_id] = [];
       sourceByChannel[source.channel_id].push(source);
     });
+    function isOfficialPageUrl(value) {
+      try {
+        var host = new URL(value).hostname.toLowerCase();
+        return ["aljazeera.com","euronews.com","nhk.or.jp","bein.com","bein.net","entv.dz","ennaharonline.com","echoroukonline.com"].some(function (domain) {
+          return host === domain || host.endsWith("." + domain);
+        });
+      } catch (_) { return false; }
+    }
 
     var tools = document.getElementById("tv-catalog-tools");
     if (!tools) {
@@ -784,7 +790,7 @@
         return matches && (!query || haystack.indexOf(query) !== -1);
       });
       count.textContent = "عدد القنوات: " + rows.length + " من " + channels.length +
-        " • روابط رسمية: " + sources.length;
+        " • مصادر رسمية مسجلة: " + sources.length;
       Array.prototype.forEach.call(filter.children, function (button) {
         var label = button.textContent || "";
         var isActive = false;
@@ -810,7 +816,9 @@
         var category = categories.filter(function (item) { return item.id === channel.category_id; })[0];
         if (category) card.appendChild(el("p", "tv-muted", category.name_ar || category.name_fr || ""));
         if (channel.description_ar) card.appendChild(el("p", "", channel.description_ar));
-        card.appendChild(el("p", "tv-source-state", channelSources.length ? "● رابط فيديو مباشر متاح" : "○ لا يوجد رابط فيديو مباشر متحقق منه لهذه القناة"));
+        var directSources = channelSources.filter(function (source) { return isDirectMediaUrl(source.stream_url); });
+        var pageSources = channelSources.filter(function (source) { return !isDirectMediaUrl(source.stream_url) && isOfficialPageUrl(source.stream_url); });
+        card.appendChild(el("p", "tv-source-state", directSources.length ? "● رابط فيديو مباشر" : pageSources.length ? "● صفحة البث الرسمية — قد يلزم تشغيل الفيديو داخلها" : "○ لا يوجد مصدر رسمي مسجل"));
         if (channel.is_free) card.appendChild(el("p", "tv-muted", "متاحة مجاناً"));
         var actions = el("div", "tv-channel-actions", "");
         var favorite = el("button", "tv-favorite-button", favorites.indexOf(channel.id) !== -1 ? "★ محفوظة" : "☆ أضف للمفضلة");
@@ -826,18 +834,18 @@
           if (favoritesOnly && at !== -1) draw();
         });
         actions.appendChild(favorite);
-        var play = el("button", "tv-play-button", channelSources.length ? "▶ تشغيل البث المباشر" : "البث المباشر غير متاح حالياً");
+        var selectedSource = directSources[0] || pageSources[0] || null;
+        var play = el("button", "tv-play-button", directSources.length ? "▶ تشغيل الفيديو" : pageSources.length ? "▶ فتح صفحة البث الرسمية" : "لا يوجد مصدر رسمي متاح");
         play.type = "button";
-        play.disabled = !channelSources.length;
+        play.disabled = !selectedSource;
         play.addEventListener("click", function () {
-          if (!channelSources.length) {
-            status.textContent = "لا يوجد حالياً رابط فيديو مباشر قابل للتشغيل لهذه القناة. روابط صفحات المواقع لا تُحسب بثاً مباشراً.";
-            return;
-          }
+          if (!selectedSource) return;
           var result;
           try {
-            result = JSON.parse(window.AndroidSupabase.openStream(channelSources[0].stream_url));
-            status.textContent = result.ok ? "تم فتح مشغّل القناة." : (result.error || "تعذر تشغيل البث.");
+            result = JSON.parse(window.AndroidSupabase.openStream(selectedSource.stream_url));
+            status.textContent = result.ok
+              ? (isDirectMediaUrl(selectedSource.stream_url) ? "تم فتح مشغّل الفيديو." : "فُتحت صفحة القناة الرسمية. اضغط تشغيل داخل الصفحة إذا ظهر مشغّل الفيديو.")
+              : (result.error || "تعذر فتح المصدر الرسمي.");
           } catch (error) {
             status.textContent = "تعذر فتح المصدر الرسمي على هذا الجهاز حالياً.";
           }
