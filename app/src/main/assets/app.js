@@ -998,7 +998,40 @@
     }
   }
 
+
+  function setupApplicationSettings() {
+    var panel=document.getElementById("tv-settings-panel");
+    var open=document.getElementById("tv-settings-open");
+    var close=document.getElementById("tv-settings-close");
+    var status=document.getElementById("tv-settings-status");
+    if(!panel || !open) return;
+    function showStatus(message){if(status)status.textContent=message||"";}
+    open.addEventListener("click",function(){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"start"});});
+    if(close)close.addEventListener("click",function(){panel.hidden=true;});
+    var update=document.getElementById("tv-settings-update");
+    if(update)update.addEventListener("click",function(){
+      showStatus("جارٍ البحث عن تحديثات التطبيق...");
+      if(window.AndroidApp && typeof window.AndroidApp.checkForUpdates==="function") window.AndroidApp.checkForUpdates();
+      else showStatus("التحديث متاح داخل نسخة Android فقط. أعد فتح التطبيق للتحقق.");
+    });
+    var contact=document.getElementById("tv-settings-contact");
+    if(contact)contact.addEventListener("click",function(){
+      if(window.AndroidApp && typeof window.AndroidApp.openDeveloperContact==="function") window.AndroidApp.openDeveloperContact();
+      else window.open("https://github.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/issues","_blank");
+    });
+    var tutorial=document.getElementById("tv-settings-tutorial");
+    if(tutorial)tutorial.addEventListener("click",function(){
+      showStatus("رابط الفيديو التوضيحي لم يُضف بعد. أرسل رابط الفيديو لنربطه هنا.");
+    });
+    var lock=document.getElementById("tv-settings-lock");
+    if(lock)lock.addEventListener("click",function(){
+      if(window.AndroidApp && typeof window.AndroidApp.openLockSettings==="function") window.AndroidApp.openLockSettings();
+      else showStatus("إعدادات الحماية متاحة في تطبيق Android.");
+    });
+  }
+
   addAccountSection(document.querySelector("main"));
+  setupApplicationSettings();
   addAdminSection(document.querySelector("main"));
   setupMainNavigation(document.querySelector("main"));
   window.NAKAA_TV_UI = {
