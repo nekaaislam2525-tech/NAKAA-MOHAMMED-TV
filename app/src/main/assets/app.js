@@ -474,6 +474,7 @@
         historyList.appendChild(row);
       });
     }
+    }
   }
 
   function refreshSessionAndCatalog() {
