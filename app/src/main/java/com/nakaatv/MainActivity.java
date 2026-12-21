@@ -512,7 +512,8 @@ public class MainActivity extends Activity {
             // Ennahar's official live page embeds its player through this provider.
             || value.equals("player.dzsecurity.net")
             || value.equals("youtube.com") || value.endsWith(".youtube.com")
-            || value.equals("youtube-nocookie.com") || value.endsWith(".youtube-nocookie.com");
+            || value.equals("youtube-nocookie.com") || value.endsWith(".youtube-nocookie.com")
+            || value.equals("shahid.mbc.net") || value.endsWith(".shahid.mbc.net");
     }
 
     public void openOfficialStream(final String streamUrl) {
