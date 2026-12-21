@@ -1,20 +1,20 @@
 {
-  "version": "1.0.3",
+  "version": "1.0.4",
   "files": [
     {
       "name": "index.html",
       "url": "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/index.html",
-      "gitBlobSha1": "21a9fa5425bcaacbb13b63ef4d8e9de62e245657"
+      "gitBlobSha1": "bea1dbb39c2debe1b9f452cae457ad2c0d7d3fb4"
     },
     {
       "name": "app.css",
       "url": "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/app.css",
-      "gitBlobSha1": "b6a943435316b1a4ddc0af59d8c982e0733f32fe"
+      "gitBlobSha1": "a8659be84bd3a5bd427aece338dc9150a3622bb2"
     },
     {
       "name": "app.js",
       "url": "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/app.js",
-      "gitBlobSha1": "2ed001a3d00ebb50e45023ebbcece29b94317f42"
+      "gitBlobSha1": "d25153998cd437bb7988b88c8714dee179d50141"
     }
   ]
 }
