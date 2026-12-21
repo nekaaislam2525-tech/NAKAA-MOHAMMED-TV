@@ -117,8 +117,8 @@
         }
         box.firstChild.textContent =
           action === "تسجيل الدخول"
-            ? "تم تسجيل الدخول."
-            : "تم إنشاء الحساب أو إرسال التحقق حسب إعدادات Supabase.";
+            ? "تم تسجيل الدخول بنجاح."
+            : "تم إرسال طلب إنشاء الحساب. تحقق من بريدك إذا طُلب ذلك.";
         refreshSessionAndCatalog();
       } catch (error) {
         box.firstChild.textContent = "تعذر قراءة استجابة المصادقة.";
@@ -179,7 +179,8 @@
     });
 
     panels.login.appendChild(
-      el("h3", "", "تسجيل الدخول — غير متصل"),
+      el("h3", "", "تسجيل الدخول"),
+    panels.login.lastChild.id = "tv-login-title";
     );
     panels.login.appendChild(
       offlineForm(
@@ -192,7 +193,8 @@
     );
 
     panels.signup.appendChild(
-      el("h3", "", "إنشاء حساب — غير متصل"),
+      el("h3", "", "إنشاء حساب"),
+    panels.signup.lastChild.id = "tv-signup-title";
     );
     panels.signup.appendChild(
       offlineForm(
@@ -302,6 +304,33 @@
     return logo;
   }
 
+  function updateAccountStatus() {
+    var authenticated = hasVerifiedSession();
+    var loginTitle = document.getElementById("tv-login-title");
+    var signupTitle = document.getElementById("tv-signup-title");
+    if (loginTitle) loginTitle.textContent = authenticated ? "حالة الحساب: متصل" : "تسجيل الدخول";
+    if (signupTitle) signupTitle.textContent = authenticated ? "تم الاتصال بالحساب" : "إنشاء حساب";
+  }
+
+  function featureLabels(features) {
+    if (!features) return [];
+    if (typeof features === "string") {
+      try { features = JSON.parse(features); } catch (error) { return [features]; }
+    }
+    if (Array.isArray(features)) return features.map(String);
+    if (typeof features !== "object") return [String(features)];
+    var labels = [];
+    if (features.quality === "standard") labels.push("جودة عادية");
+    else if (features.quality === "up_to_4k") labels.push("جودة تصل إلى 4K");
+    if (features.channels === "free") labels.push("القنوات المجانية");
+    else if (features.channels === "licensed_premium") labels.push("قنوات مميزة مرخّصة عند توفرها");
+    if (features.monthly === true) labels.push("اشتراك شهري");
+    Object.keys(features).forEach(function (key) {
+      if (["quality", "channels", "monthly"].indexOf(key) === -1) labels.push(key + ": " + String(features[key]));
+    });
+    return labels;
+  }
+
   function renderCatalog(data) {
     if (
       !data ||
@@ -363,17 +392,9 @@
             : String(amount) + " دج / شهر";
       card.appendChild(el("div", "price", price));
 
-      if (plan.features !== null && plan.features !== undefined) {
-        var features =
-          typeof plan.features === "string"
-            ? plan.features
-            : JSON.stringify(plan.features);
-        if (features) {
-          card.appendChild(
-            el("p", "tv-dynamic-features", features),
-          );
-        }
-      }
+      featureLabels(plan.features).forEach(function (feature) {
+        card.appendChild(el("p", "tv-dynamic-features", feature));
+      });
       planCards.push(card);
     });
 
@@ -435,6 +456,7 @@
 
   function refreshSessionAndCatalog() {
     if (typeof window.AndroidSupabase !== "object") return;
+    updateAccountStatus();
 
     // Public catalog reads are protected by Supabase RLS.
     // Anonymous visitors receive active rows only; admins may receive drafts.
