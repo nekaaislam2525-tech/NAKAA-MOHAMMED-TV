@@ -120,3 +120,21 @@
 .tv-play-button{width:100%;margin-top:8px;background:#254b78}
 .tv-channel-status{min-height:1.5em;color:#f4cc69;line-height:1.7}
 .tv-empty{grid-column:1/-1}
+
+.tv-catalog-tools{margin:12px 0 20px;padding:14px;border:1px solid #294c7b;border-radius:14px;background:#0b2344}
+.tv-search-label{display:grid;gap:8px;color:#dce7f7;font-weight:bold;margin-bottom:12px}
+#tv-channel-search{width:100%;min-height:46px;padding:12px;border:1px solid #49658a;border-radius:10px;background:#071b3d;color:#fff;font:inherit;outline:none}
+#tv-channel-search:focus{border-color:#f4cc69;box-shadow:0 0 0 2px #d7ad4c44}
+.tv-catalog-count{color:#f4cc69;font-size:13px;margin:10px 0}
+.tv-refresh-button,.tv-favorite-button{border:1px solid #49658a;border-radius:10px;padding:10px 12px;background:#17385c;color:#fff;font:inherit;cursor:pointer}
+.tv-channel-actions{display:flex;gap:8px;width:100%;margin-top:auto}
+.tv-channel-actions button{flex:1;min-width:0}
+.tv-favorite-button[aria-pressed="true"]{border-color:#d7ad4c;color:#f4cc69}
+.tv-play-button:disabled{opacity:.5;cursor:not-allowed}
+.tv-source-state{font-size:12px;color:#c8d5ea}
+.tv-filter-button{white-space:nowrap}
+.tv-category-button{background:#122f55}
+.tv-refresh-button{margin-top:8px;width:100%}
+.tv-channel-card{min-width:0}
+.tv-channel-card h3{overflow-wrap:anywhere}
+@media(max-width:420px){.tv-channel-actions{flex-direction:column}.tv-channel-actions button{width:100%}}
