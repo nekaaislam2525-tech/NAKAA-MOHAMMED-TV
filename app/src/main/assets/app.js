@@ -482,7 +482,7 @@
         return matches && (!query || haystack.indexOf(query) !== -1);
       });
       count.textContent = "عدد القنوات: " + rows.length + " من " + channels.length +
-        " • مصادر بث موثقة: " + sources.length;
+        " • روابط رسمية: " + sources.length;
       Array.prototype.forEach.call(filter.children, function (button) {
         var label = button.textContent || "";
         var isActive = false;
@@ -507,7 +507,7 @@
         var category = categories.filter(function (item) { return item.id === channel.category_id; })[0];
         if (category) card.appendChild(el("p", "tv-muted", category.name_ar || category.name_fr || ""));
         if (channel.description_ar) card.appendChild(el("p", "", channel.description_ar));
-        card.appendChild(el("p", "tv-source-state", sourceByChannel[channel.id] ? "● مصدر بث متاح" : "○ لا يوجد مصدر بث موثق"));
+        card.appendChild(el("p", "tv-source-state", sourceByChannel[channel.id] ? "● صفحة البث الرسمية متاحة" : "○ لا توجد صفحة بث موثقة"));
         if (channel.is_free) card.appendChild(el("p", "tv-muted", "متاحة مجاناً"));
         var actions = el("div", "tv-channel-actions", "");
         var favorite = el("button", "tv-favorite-button", favorites.indexOf(channel.id) !== -1 ? "★ محفوظة" : "☆ أضف للمفضلة");
