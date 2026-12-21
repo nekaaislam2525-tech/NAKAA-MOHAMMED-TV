@@ -524,7 +524,7 @@
           if (favoritesOnly && at !== -1) draw();
         });
         actions.appendChild(favorite);
-        var play = el("button", "tv-play-button", "↗ فتح البث الرسمي");
+        var play = el("button", "tv-play-button", "▶ مشاهدة مباشرة");
         play.type = "button";
         var channelSources = sourceByChannel[channel.id] || [];
         play.addEventListener("click", function () {
@@ -535,7 +535,7 @@
           var result;
           try {
             result = JSON.parse(window.AndroidSupabase.openStream(channelSources[0].stream_url));
-            status.textContent = result.ok ? "تم فتح صفحة البث الرسمية خارج التطبيق. قد تتطلب بعض القنوات تطبيقها أو التحقق من المنطقة." : (result.error || "تعذر فتح المصدر.");
+            status.textContent = result.ok ? "تم فتح صفحة البث الرسمية داخل التطبيق. اضغط تشغيل داخل الصفحة إذا لم يبدأ تلقائياً." : (result.error || "تعذر فتح المصدر.");
           } catch (error) {
             status.textContent = "تعذر فتح المصدر الرسمي على هذا الجهاز حالياً.";
           }
