@@ -267,3 +267,74 @@ header{position:relative;padding-top:58px}
 .tv-settings-action{display:block;width:100%;margin:10px 0;text-align:right}
 .tv-settings-action:active,.tv-settings-open:active{opacity:.8}
 .tv-settings-status{min-height:1.4em;color:#f4cc69;line-height:1.7}
+
+/* Compact channel browser: three tiles per row (3/3/3/3) */
+#tv-channels-view .channels{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:8px!important;
+}
+#tv-channels-view .tv-channel-card{
+  min-width:0;
+  min-height:0;
+  padding:9px 6px!important;
+  gap:5px!important;
+  border-radius:12px!important;
+}
+#tv-channels-view .tv-dynamic-logo{
+  width:34px!important;
+  height:34px!important;
+  margin:0 auto 2px!important;
+  border-radius:7px!important;
+}
+#tv-channels-view .tv-logo-placeholder{
+  font-size:20px!important;
+  margin:0 auto 2px!important;
+}
+#tv-channels-view .tv-channel-card h3{
+  width:100%;
+  margin:2px 0!important;
+  font-size:11px!important;
+  line-height:1.45!important;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+#tv-channels-view .tv-channel-card>.tv-muted,
+#tv-channels-view .tv-channel-card>p:not(.tv-source-state){
+  display:none!important;
+}
+#tv-channels-view .tv-source-state{
+  min-height:0!important;
+  margin:2px 0!important;
+  padding:3px 4px!important;
+  border-radius:7px!important;
+  font-size:9px!important;
+  line-height:1.4!important;
+}
+#tv-channels-view .tv-channel-actions{
+  display:flex!important;
+  flex-direction:column!important;
+  gap:4px!important;
+  margin-top:3px!important;
+}
+#tv-channels-view .tv-channel-actions button{
+  width:100%!important;
+  min-width:0!important;
+  min-height:32px!important;
+  margin:0!important;
+  padding:6px 3px!important;
+  border-radius:8px!important;
+  font-size:10px!important;
+  line-height:1.3!important;
+  white-space:normal;
+}
+#tv-channels-view .tv-source-select{
+  width:100%;
+  min-width:0;
+  font-size:10px;
+}
+@media(max-width:360px){
+  #tv-channels-view .channels{gap:5px!important}
+  #tv-channels-view .tv-channel-card{padding:7px 4px!important}
+  #tv-channels-view .tv-channel-card h3{font-size:10px!important}
+}
