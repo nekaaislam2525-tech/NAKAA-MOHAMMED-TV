@@ -436,9 +436,8 @@
   function refreshSessionAndCatalog() {
     if (typeof window.AndroidSupabase !== "object") return;
 
-    var authenticated = hasVerifiedSession();
-    if (!authenticated) return;
-
+    // Public catalog reads are protected by Supabase RLS.
+    // Anonymous visitors receive active rows only; admins may receive drafts.
     try {
       var catalog = JSON.parse(
         window.AndroidSupabase.getCatalog(),
@@ -447,8 +446,16 @@
         renderCatalog(catalog);
       }
     } catch (error) {
-      return;
+      var channelsView = document.querySelector(".channels");
+      if (channelsView) {
+        clear(channelsView);
+        channelsView.appendChild(
+          el("p", "card", "تعذر تحميل القنوات. تحقق من اتصال الإنترنت وإعدادات التطبيق."),
+        );
+      }
     }
+
+    if (!hasVerifiedSession()) return;
 
     try {
       var account = JSON.parse(
@@ -458,7 +465,7 @@
         renderAccount(account);
       }
     } catch (error) {
-      // File/view remains available without account data.
+      // Catalog remains available if account data cannot be loaded.
     }
   }
 
