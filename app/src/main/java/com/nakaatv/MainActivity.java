@@ -110,10 +110,12 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
                             if (changed) {
+                                Toast.makeText(MainActivity.this, "تم تحديث ملفات التطبيق. جارٍ إعادة التحميل...", Toast.LENGTH_LONG).show();
                                 loadLocalApp(appDir);
-                                Toast.makeText(MainActivity.this, "تم تحديث محتوى التطبيق بنجاح", Toast.LENGTH_LONG).show();
                             } else {
-                                Toast.makeText(MainActivity.this, "التطبيق محدّث بالفعل", Toast.LENGTH_LONG).show();
+                                if (web != null) web.evaluateJavascript(
+                                    "window.NAKAA_TV_UI && window.NAKAA_TV_UI.setUpdateStatus('التطبيق محدّث بالفعل؛ لا توجد ملفات جديدة.', true);", null);
+                                Toast.makeText(MainActivity.this, "التطبيق محدّث بالفعل", Toast.LENGTH_SHORT).show();
                             }
                         }
                     });
@@ -121,7 +123,14 @@ public class MainActivity extends Activity {
                     Log.w("NakaTVUpdate", "Manual update failed", error);
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
-                            new AlertDialog.Builder(MainActivity.this).setTitle("تعذر تحديث التطبيق").setMessage(getUpdateErrorMessage(error)).setPositiveButton("حسناً", null).show();
+                            final String message = getUpdateErrorMessage(error);
+                            if (web != null) web.evaluateJavascript(
+                                "window.NAKAA_TV_UI && window.NAKAA_TV_UI.setUpdateStatus(" +
+                                JSONObject.quote(message) + ", false);", null);
+                            new AlertDialog.Builder(MainActivity.this).setTitle("تعذر تحديث التطبيق")
+                                .setMessage(message).setPositiveButton("إعادة المحاولة", new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface dialog, int which) { checkForUpdates(); }
+                                }).setNegativeButton("إغلاق", null).show();
                         }
                     });
                 }
@@ -338,7 +347,7 @@ public class MainActivity extends Activity {
                         }
                     }
                 };
-                handler.postDelayed(pending[0], 450);
+                handler.postDelayed(pending[0], 180);
             }
         });
     }
@@ -355,11 +364,17 @@ public class MainActivity extends Activity {
         }
         final EditText input = new EditText(this);
         input.setSingleLine(true);
+        input.setTextSize(25);
+        input.setLetterSpacing(0.28f);
+        input.setGravity(android.view.Gravity.CENTER);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        input.setHint("أدخل PIN المطوّر");
-        final AlertDialog dialog = new AlertDialog.Builder(this).setTitle("دخول وضع المطوّر")
-            .setMessage("أدخل الرمز الخاص بالمطوّر.").setView(input)
-            .setPositiveButton("فتح", null).setNegativeButton("إلغاء", null).create();
+        input.setHint("●  ●  ●  ●  ●  ●");
+        input.setPadding(24, 22, 24, 22);
+        input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF2878FF));
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12)});
+        final AlertDialog dialog = new AlertDialog.Builder(this).setTitle("🔐 دخول المطوّر")
+            .setMessage("أدخل رمز PIN من 6 إلى 12 رقماً. سيتم التحقق تلقائياً عند اكتمال الرمز.")
+            .setView(input).setNegativeButton("إلغاء", null).create();
         dialog.setOnShowListener(new DialogInterface.OnShowListener() {
             @Override public void onShow(DialogInterface d) {
                 enableAutoPinVerification(input, dialog, new Runnable() {
@@ -367,13 +382,14 @@ public class MainActivity extends Activity {
                         web.evaluateJavascript("window.NAKAA_TV_UI && window.NAKAA_TV_UI.showDeveloperPanel();", null);
                     }
                 }, "PIN المطوّر غير صحيح", true);
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        if (!verifyDeveloperPin(input.getText().toString())) { input.setText(""); input.setError("PIN المطوّر غير صحيح"); return; }
-                        dialog.dismiss();
-                        web.evaluateJavascript("window.NAKAA_TV_UI && window.NAKAA_TV_UI.showDeveloperPanel();", null);
+                input.requestFocus();
+                input.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        android.view.inputmethod.InputMethodManager imm =
+                            (android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+                        if (imm != null) imm.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
                     }
-                });
+                }, 180);
             }
         });
         dialog.show();
