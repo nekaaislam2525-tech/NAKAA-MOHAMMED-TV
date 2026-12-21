@@ -239,13 +239,19 @@
     panels.history.appendChild(
       el("h3", "", "سجل المشاهدة"),
     );
-    panels.history.appendChild(
-      el(
-        "p",
-        "tv-offline",
-        "لم تُحدد حقول tv_watch_history ضمن البنية المتاحة.",
-      ),
-    );
+    panels.history.appendChild(el("div", "", ""));
+    panels.history.lastChild.id = "tv-watch-history-list";
+    panels.profile.appendChild(el("button", "tv-logout", "تسجيل الخروج"));
+    panels.profile.lastChild.type = "button";
+    panels.profile.lastChild.addEventListener("click", function () {
+      if (typeof window.AndroidSupabase !== "object") return;
+      window.AndroidSupabase.signOut();
+      updateAccountStatus();
+      panels.profile.querySelectorAll(".tv-profile-row").forEach(function (row) {
+        row.textContent = row.id === "tv-profile-name" ? "الاسم الظاهر: —" : "رقم الهاتف: —";
+      });
+      select("login");
+    });
 
     // Keep account access near the top of the screen, immediately after the welcome panel.
     if (main.children.length > 0) {
@@ -420,7 +426,8 @@
     var profileName = document.getElementById("tv-profile-name");
     var profilePhone = document.getElementById("tv-profile-phone");
     var subscriptionList = document.getElementById("tv-subscription-list");
-    if (!profileName || !profilePhone || !subscriptionList) {
+    var historyList = document.getElementById("tv-watch-history-list");
+    if (!profileName || !profilePhone || !subscriptionList || !historyList) {
       throw new Error("قسم الحساب غير مهيأ للعرض.");
     }
 
@@ -435,8 +442,7 @@
       subscriptionList.appendChild(
         el("p", "tv-profile-row", "لا توجد اشتراكات لعرضها."),
       );
-      return;
-    }
+    } else {
     data.subscriptions.forEach(function (subscription) {
       var row = el("div", "tv-profile-row", "");
       row.appendChild(
@@ -453,6 +459,21 @@
       );
       subscriptionList.appendChild(row);
     });
+    clear(historyList);
+    var history = Array.isArray(data.history) ? data.history : [];
+    if (!history.length) {
+      historyList.appendChild(el("p", "tv-profile-row", "لا يوجد سجل مشاهدة بعد."));
+    } else {
+      history.forEach(function (item) {
+        var channel = item.channel || {};
+        var row = el("div", "tv-profile-row", "");
+        row.appendChild(el("strong", "", channel.name_ar || channel.name_fr || "قناة"));
+        row.appendChild(el("p", "", "التاريخ: " + (item.watched_at || "—")));
+        var seconds = Number(item.duration_seconds || 0);
+        row.appendChild(el("p", "", "مدة المشاهدة: " + Math.floor(seconds / 60) + " دقيقة"));
+        historyList.appendChild(row);
+      });
+    }
   }
 
   function refreshSessionAndCatalog() {
