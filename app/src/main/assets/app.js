@@ -1016,8 +1016,16 @@
     });
     var contact=document.getElementById("tv-settings-contact");
     if(contact)contact.addEventListener("click",function(){
-      if(window.AndroidApp && typeof window.AndroidApp.openDeveloperContact==="function") window.AndroidApp.openDeveloperContact();
-      else window.open("https://github.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/issues","_blank");
+      if(window.AndroidApp && typeof window.AndroidApp.openDeveloperContact==="function") {
+        window.AndroidApp.openDeveloperContact();
+      } else {
+        var details = "معلومات المطور\\n\\nالاسم: إسلام نكاع\\nالمدينة: قسنطينة\\nالهاتف: 0667151032\\nالبريد الإلكتروني: nekaaislam2525@gmail.com";
+        if (window.confirm(details + "\\n\\nاتصال بالمطور؟")) {
+          window.location.href = "tel:0667151032";
+        } else if (window.confirm("هل تريد إرسال بريد إلكتروني إلى المطور؟")) {
+          window.location.href = "mailto:nekaaislam2525@gmail.com";
+        }
+      }
     });
     var tutorial=document.getElementById("tv-settings-tutorial");
     if(tutorial)tutorial.addEventListener("click",function(){
