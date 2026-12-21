@@ -166,6 +166,7 @@
       var tab = el("button", "", definition[1]);
       tab.type = "button";
       tab.setAttribute("role", "tab");
+      tab.setAttribute("data-tab", definition[0]);
       tab.addEventListener("click", function () {
         select(definition[0]);
       });
@@ -232,7 +233,7 @@
       el(
         "p",
         "tv-offline",
-        "واجهة غير متصلة؛ لا يمكن إنشاء اشتراك أو تغييره.",
+        "يمكنك إرسال طلب اشتراك من بطاقات الخطط. يبقى الطلب قيد المراجعة حتى تأكيد الإدارة.",
       ),
     );
 
@@ -317,6 +318,135 @@
     var signupTitle = document.getElementById("tv-signup-title");
     if (loginTitle) loginTitle.textContent = authenticated ? "حالة الحساب: متصل" : "تسجيل الدخول";
     if (signupTitle) signupTitle.textContent = authenticated ? "تم الاتصال بالحساب" : "إنشاء حساب";
+  }
+
+  function openAccountTab(name) {
+    var root = document.getElementById("tv-account");
+    if (!root) return;
+    var tab = root.querySelector('[data-tab="' + name + '"]');
+    if (tab) tab.click();
+    root.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function planActionStatus(message) {
+    var plansView = document.querySelector(".plans");
+    if (!plansView) return null;
+    var status = document.getElementById("tv-plan-action-status");
+    if (!status) {
+      status = el("p", "tv-plan-action-status", "");
+      status.id = "tv-plan-action-status";
+      plansView.parentNode.insertBefore(status, plansView.nextSibling);
+    }
+    status.textContent = message || "";
+    return status;
+  }
+
+  function attachPaymentForm(card, subscriptionId) {
+    var form = el("form", "tv-payment-form", "");
+    form.appendChild(el("p", "tv-muted",
+      "اختر طريقة الدفع. لا يتم خصم أي مبلغ آلياً؛ الطلب يُرسل للإدارة للمراجعة والتأكيد."));
+    var methodLabel = el("label", "tv-field", "طريقة الدفع");
+    var method = document.createElement("select");
+    [
+      ["baridimob", "بريدي موب"],
+      ["ccp", "تحويل CCP"],
+      ["cash", "الدفع نقداً"],
+      ["other", "طريقة أخرى"]
+    ].forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = item[0];
+      option.textContent = item[1];
+      method.appendChild(option);
+    });
+    methodLabel.appendChild(method);
+    form.appendChild(methodLabel);
+
+    var referenceLabel = el("label", "tv-field", "رقم العملية / المرجع (مطلوب لبريدي موب وCCP)");
+    var reference = document.createElement("input");
+    reference.type = "text";
+    reference.name = "reference";
+    reference.placeholder = "أدخل رقم العملية بعد التحويل";
+    referenceLabel.appendChild(reference);
+    form.appendChild(referenceLabel);
+
+    var message = el("p", "tv-payment-status", "");
+    message.setAttribute("aria-live", "polite");
+    form.appendChild(message);
+    var submit = el("button", "tv-submit-payment", "إرسال طلب الدفع");
+    submit.type = "submit";
+    form.appendChild(submit);
+
+    method.addEventListener("change", function () {
+      reference.required = method.value === "baridimob" || method.value === "ccp";
+    });
+    reference.required = true;
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (!hasVerifiedSession() || typeof window.AndroidSupabase !== "object") {
+        message.textContent = "انتهت جلسة الدخول. سجّل الدخول ثم أعد المحاولة.";
+        openAccountTab("login");
+        return;
+      }
+      submit.disabled = true;
+      message.textContent = "جارٍ إرسال طلب الدفع...";
+      try {
+        var result = JSON.parse(window.AndroidSupabase.submitPayment(
+          subscriptionId, method.value, reference.value.trim()
+        ));
+        if (!result.ok) {
+          message.textContent = result.error || "تعذر إرسال طلب الدفع.";
+          submit.disabled = false;
+          return;
+        }
+        message.textContent = "تم تسجيل طلب الدفع. يبقى الاشتراك معلّقاً حتى تأكيد الإدارة.";
+        submit.textContent = "تم إرسال الطلب";
+        refreshSessionAndCatalog();
+        openAccountTab("subscriptions");
+      } catch (error) {
+        message.textContent = "تعذر الاتصال. حاول مرة أخرى.";
+        submit.disabled = false;
+      }
+    });
+    card.appendChild(form);
+  }
+
+  function requestPlan(plan, card, button) {
+    if (!hasVerifiedSession()) {
+      planActionStatus("للاشتراك، سجّل الدخول أو أنشئ حساباً أولاً.");
+      openAccountTab("login");
+      return;
+    }
+    if (typeof window.AndroidSupabase !== "object" ||
+        typeof window.AndroidSupabase.requestSubscription !== "function") {
+      planActionStatus("وظيفة الاشتراك غير متاحة في هذه النسخة. حدّث التطبيق.");
+      return;
+    }
+    button.disabled = true;
+    button.textContent = "جارٍ إرسال الطلب...";
+    try {
+      var result = JSON.parse(window.AndroidSupabase.requestSubscription(plan.code));
+      if (!result.ok) {
+        planActionStatus(result.error || "تعذر إنشاء طلب الاشتراك.");
+        button.disabled = false;
+        button.textContent = plan.code === "free" ? "طلب الخطة المجانية" : "اشترك الآن";
+        return;
+      }
+      if (Number(result.amount_dzd) === 0) {
+        button.textContent = "تم إرسال طلب التفعيل";
+        planActionStatus("تم إرسال طلب الخطة المجانية، وهو بانتظار موافقة الإدارة.");
+        refreshSessionAndCatalog();
+        openAccountTab("subscriptions");
+        return;
+      }
+      button.textContent = "تم إنشاء الطلب";
+      planActionStatus("تم إنشاء طلب الاشتراك. أكمل بيانات الدفع أدناه.");
+      attachPaymentForm(card, result.subscription_id);
+    } catch (error) {
+      planActionStatus("تعذر الاتصال بالخدمة. تحقق من الإنترنت ثم أعد المحاولة.");
+      button.disabled = false;
+      button.textContent = plan.code === "free" ? "طلب الخطة المجانية" : "اشترك الآن";
+    }
   }
 
   function featureLabels(features) {
@@ -577,6 +707,13 @@
       var price = !isFinite(amount) ? "السعر غير محدد" : amount === 0 ? "مجانية" : String(amount) + " دج / شهر";
       card.appendChild(el("div", "price", price));
       featureLabels(plan.features).forEach(function (feature) { card.appendChild(el("p", "tv-dynamic-features", feature)); });
+      var subscribe = el("button", "tv-subscribe-button",
+        plan.code === "free" ? "طلب الخطة المجانية" : "اشترك الآن");
+      subscribe.type = "button";
+      subscribe.addEventListener("click", function () {
+        requestPlan(plan, card, subscribe);
+      });
+      card.appendChild(subscribe);
       planCards.push(card);
     });
     if (!planCards.length) planCards.push(el("p", "card", "لا توجد خطط نشطة حالياً."));
