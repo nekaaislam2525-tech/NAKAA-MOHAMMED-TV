@@ -198,3 +198,59 @@
 .tv-admin-danger{border-color:#b85b5b;background:#512b3b;color:#ffe3e3}
 .tv-admin-status{color:#f4cc69;line-height:1.8}
 .tv-admin-view[hidden]{display:none!important}
+
+
+/* NAKAA MOHAMMED TV — PRO visual system */
+:root{color-scheme:dark;--tv-bg:#050b18;--tv-panel:#101b30;--tv-panel2:#15243d;--tv-gold:#e7bd62;--tv-blue:#2878ff;--tv-line:rgba(151,178,220,.18);--tv-text:#f4f7ff;--tv-muted:#9eafc9}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 85% -10%,#1c3a68 0,transparent 42%),radial-gradient(ellipse at 0 35%,#13294b 0,transparent 36%),#050b18!important;color:var(--tv-text)}
+header{position:relative;overflow:hidden;padding:30px 18px 26px!important;border:0!important;background:linear-gradient(120deg,rgba(12,27,50,.96),rgba(10,20,38,.82));text-align:center}
+header:after{content:"";position:absolute;inset:auto 12% 0;height:1px;background:linear-gradient(90deg,transparent,var(--tv-gold),transparent)}
+header>div:first-child{display:grid;place-items:center;width:62px;height:62px;margin:auto;border:1px solid #e7bd6266;border-radius:20px;background:linear-gradient(145deg,#213c65,#0b1629);font-size:30px;box-shadow:0 12px 35px #0006}
+header h1{font-size:clamp(23px,5vw,32px)!important;letter-spacing:.4px;color:#f3d38c!important}
+header .sub{font-size:13px;letter-spacing:1px;color:#aebed5}
+.wrap{max-width:1040px!important;padding:16px!important}
+.hero{position:relative;overflow:hidden;min-height:230px;padding:30px 24px!important;border:1px solid #d7ad4c55!important;border-radius:24px!important;background:linear-gradient(115deg,rgba(17,43,78,.98),rgba(7,17,34,.97)),radial-gradient(circle at 10% 20%,#315b8d,transparent 48%)!important;text-align:right!important;box-shadow:0 22px 60px #0005}
+.hero:after{content:"LIVE • بث مباشر";display:inline-block;margin-top:14px;padding:7px 13px;border:1px solid #ff626277;border-radius:30px;color:#ff8d8d;font-size:11px;letter-spacing:1px}
+.hero h2{font-size:clamp(22px,4vw,30px);line-height:1.5;color:#fff}
+.hero p{max-width:580px;color:#c1d0e5!important;line-height:2}
+.btn{min-height:48px;padding:13px 22px!important;border:1px solid #ffe0a0!important;border-radius:13px!important;background:linear-gradient(135deg,#f1d18a,#bd8b37)!important;box-shadow:0 8px 24px #c08e3c33;font-size:14px}
+#tv-home-view{margin-top:18px}
+#tv-plans-view>h2,#tv-channels-view>h2{margin:24px 0 16px;font-size:22px;color:#f3d38c}
+.plans,.channels{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))!important;gap:14px!important}
+.card{position:relative;overflow:hidden;border:1px solid var(--tv-line)!important;border-radius:18px!important;background:linear-gradient(150deg,#152641,#0c172a)!important;padding:18px!important;box-shadow:0 12px 30px #0003;transition:transform .2s,border-color .2s}
+.card:active{transform:scale(.985)}
+.card h3{color:#f3d38c}
+.price{color:#f3d38c!important}
+.tv-main-navigation{position:sticky;top:0;z-index:20;justify-content:space-between;gap:7px;padding:8px!important;border:1px solid var(--tv-line)!important;border-radius:16px!important;background:rgba(6,15,29,.94)!important;backdrop-filter:blur(16px);box-shadow:0 8px 28px #0005}
+.tv-main-nav-button{min-height:44px;padding:10px 13px!important;border:1px solid transparent!important;border-radius:12px!important;background:transparent!important;color:#b8c8df!important;font-size:13px!important}
+.tv-main-nav-button[aria-current="page"]{border-color:#e7bd6255!important;background:linear-gradient(135deg,#e9c779,#b98b3e)!important;color:#101a2a!important;box-shadow:0 5px 16px #d4a94b33}
+.tv-catalog-tools{margin:10px 0 16px!important;padding:16px!important;border:1px solid var(--tv-line)!important;border-radius:18px!important;background:#0d192c!important}
+#tv-channel-search{min-height:48px!important;border-color:#324969!important;border-radius:13px!important;background:#071222!important}
+.tv-channel-filters{gap:8px!important}
+.tv-filter-button,.tv-favorite-button{border-color:#324969!important;border-radius:12px!important;background:#14243c!important;color:#d8e3f5!important;font-size:12px!important}
+.tv-filter-button[aria-pressed=true]{background:linear-gradient(135deg,#e9c779,#b98b3e)!important;color:#111b2a!important}
+.tv-channel-card{min-height:220px;justify-content:flex-start}
+.tv-channel-card h3{font-size:16px;margin:3px 0;color:#fff}
+.tv-channel-card .tv-source-state{padding:6px 10px;border:1px solid #315c4d;border-radius:30px;background:#12372c;color:#8ce0b4;text-align:center}
+.tv-channel-actions{margin-top:auto}
+.tv-play-button{min-height:44px;border:1px solid #e7bd6266!important;border-radius:12px!important;background:linear-gradient(135deg,#e9c779,#b98b3e)!important;color:#101a2a!important;font-weight:700}
+.tv-play-button:disabled{opacity:.55}
+.tv-favorite-button{min-height:44px}
+.tv-source-state{line-height:1.6}
+.tv-account{border:1px solid var(--tv-line)!important;border-radius:20px!important;background:linear-gradient(145deg,#12223b,#0b1628)!important}
+.tv-admin-form,.tv-profile-row{border-color:var(--tv-line)!important;border-radius:14px!important;background:#0b1729!important}
+.tv-field input,.tv-admin-form select,.tv-payment-form select,.tv-payment-form input{min-height:46px;border-color:#344b6b!important;border-radius:12px!important;background:#071222!important}
+button{transition:filter .18s,transform .18s}
+button:active{filter:brightness(1.12);transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #e7bd62;outline-offset:2px}
+.note{padding:14px;border:1px solid var(--tv-line);border-radius:14px;background:#0b1729}
+@media(max-width:520px){
+ .wrap{padding:12px!important}
+ header{padding:22px 14px!important}
+ .hero{padding:23px 18px!important;min-height:0}
+ .tv-main-navigation{gap:4px;padding:6px!important}
+ .tv-main-nav-button{flex:1 1 auto;min-width:max-content;padding:10px 9px!important;font-size:11px!important}
+ .tv-channel-actions{flex-direction:row!important}
+ .tv-channel-actions button{width:auto!important}
+}
