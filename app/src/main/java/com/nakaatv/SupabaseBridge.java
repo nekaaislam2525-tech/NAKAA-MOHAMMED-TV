@@ -98,12 +98,32 @@ public class SupabaseBridge {
             result.put("channels", getRows("tv_channels",
                 "id,category_id,name_ar,name_fr,logo_url,description_ar,is_free,active,sort_order",
                 "sort_order.asc"));
+            result.put("sources", getRows("tv_channel_sources",
+                "id,channel_id,source_name,stream_url,quality,active", "quality.asc"));
             result.put("plans", getRows("tv_plans",
                 "code,name_ar,monthly_price_dzd,active,features", "code.asc"));
             result.put("ok", true);
             return result.toString();
         } catch (Exception exception) {
             return error(exception.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public String openStream(String streamUrl) {
+        if (streamUrl == null || !streamUrl.trim().toLowerCase().startsWith("https://")) {
+            return error("رابط البث غير آمن أو غير صالح.");
+        }
+        try {
+            android.content.Intent intent = new android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse(streamUrl.trim())
+            );
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(android.content.Intent.createChooser(intent, "اختر مشغل الفيديو"));
+            return success("player_opened");
+        } catch (Exception exception) {
+            return error("لا يوجد مشغل فيديو مناسب مثبت على الجهاز.");
         }
     }
 
