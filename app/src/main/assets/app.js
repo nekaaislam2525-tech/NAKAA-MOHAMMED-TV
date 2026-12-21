@@ -382,6 +382,8 @@
     channels.forEach(function (channel) {
       var key = classifyChannel(channel, categories);
       if (channelGroups[key]) channelGroups[key].push(channel);
+      // beIN channels are sports channels too, but remain separately filterable.
+      if (key === "bein") channelGroups.sports.push(channel);
     });
     var status = document.getElementById("tv-channel-status");
     if (!status) {
