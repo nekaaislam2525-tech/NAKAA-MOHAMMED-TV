@@ -338,3 +338,9 @@ header{position:relative;padding-top:58px}
   #tv-channels-view .tv-channel-card{padding:7px 4px!important}
   #tv-channels-view .tv-channel-card h3{font-size:10px!important}
 }
+
+
+/* Modern PIN and update feedback */
+.tv-settings-action:disabled{opacity:.7;cursor:wait}
+.tv-settings-status{padding:8px 10px;border-radius:10px;background:#071629;min-height:40px}
+.tv-settings-panel{box-shadow:0 18px 45px #0005}
