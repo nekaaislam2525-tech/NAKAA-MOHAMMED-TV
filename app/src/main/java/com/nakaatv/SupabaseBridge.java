@@ -37,6 +37,7 @@ public class SupabaseBridge {
         try {
             result.put("configured", isConfigured());
             result.put("authenticated", isConfigured() && getAccessToken().length() > 0);
+            result.put("admin", isAdmin());
             if (!isConfigured()) {
                 result.put("message", "لم يتم توفير إعداد Supabase بعد.");
             }
@@ -285,6 +286,119 @@ public class SupabaseBridge {
         } catch (Exception exception) {
             return error(exception.getMessage());
         }
+    }
+
+    @JavascriptInterface
+    public String getAdminData() {
+        if (!isAdmin()) return error("هذه الصفحة مخصصة للمسؤول فقط.");
+        try {
+            JSONObject result = new JSONObject();
+            result.put("subscriptions", requestRows(
+                "/rest/v1/tv_subscriptions?select=id,user_id,plan_code,status,starts_at,ends_at,created_at&order=created_at.desc&limit=200",
+                "GET", null));
+            result.put("payments", requestRows(
+                "/rest/v1/tv_payments?select=id,user_id,subscription_id,amount_dzd,method,reference,status,created_at&order=created_at.desc&limit=200",
+                "GET", null));
+            result.put("ok", true);
+            return result.toString();
+        } catch (Exception exception) { return error(exception.getMessage()); }
+    }
+
+    @JavascriptInterface
+    public String adminCreateSubscription(String userId, String planCode, int days) {
+        if (!isAdmin()) return error("هذه العملية للمسؤول فقط.");
+        if (userId == null || !userId.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
+            return error("أدخل معرّف حساب صحيحاً لمستخدم مسجل.");
+        if (planCode == null || !(planCode.equals("free") || planCode.equals("pro")))
+            return error("الخطة غير معروفة.");
+        if (days < 1 || days > 3650) return error("مدة الاشتراك يجب أن تكون بين يوم و3650 يوماً.");
+        try {
+            String start = utcNow();
+            String end = utcAfterDays(days);
+            JSONObject body = new JSONObject();
+            body.put("user_id", userId);
+            body.put("plan_code", planCode);
+            body.put("status", "active");
+            body.put("starts_at", start);
+            body.put("ends_at", end);
+            JSONArray created = requestRows("/rest/v1/tv_subscriptions", "POST", body);
+            if (created.length() == 0) return error("لم يتم إنشاء الاشتراك.");
+            return new JSONObject().put("ok", true).put("id", created.getJSONObject(0).optString("id","")).toString();
+        } catch (Exception exception) { return error(exception.getMessage()); }
+    }
+
+    @JavascriptInterface
+    public String adminReviewSubscription(String subscriptionId, String action, int days) {
+        if (!isAdmin()) return error("هذه العملية للمسؤول فقط.");
+        if (!isUuid(subscriptionId)) return error("معرّف الاشتراك غير صالح.");
+        if (action == null || !(action.equals("activate") || action.equals("reject")))
+            return error("الإجراء غير معروف.");
+        try {
+            JSONObject body = new JSONObject();
+            if (action.equals("reject")) {
+                body.put("status", "rejected");
+            } else {
+                if (days < 1 || days > 3650) return error("مدة الاشتراك غير صالحة.");
+                body.put("status", "active");
+                body.put("starts_at", utcNow());
+                body.put("ends_at", utcAfterDays(days));
+            }
+            JSONArray updated = requestRows(
+                "/rest/v1/tv_subscriptions?id=eq." + java.net.URLEncoder.encode(subscriptionId, "UTF-8"),
+                "PATCH", body);
+            if (updated.length() == 0) return error("لم يتغير الاشتراك. تحقق من الصلاحيات أو حالته.");
+            return success("subscription_updated");
+        } catch (Exception exception) { return error(exception.getMessage()); }
+    }
+
+    @JavascriptInterface
+    public String adminReviewPayment(String paymentId, String action) {
+        if (!isAdmin()) return error("هذه العملية للمسؤول فقط.");
+        if (!isUuid(paymentId)) return error("معرّف الدفع غير صالح.");
+        if (action == null || !(action.equals("confirm") || action.equals("reject")))
+            return error("الإجراء غير معروف.");
+        try {
+            JSONObject body = new JSONObject();
+            body.put("status", action.equals("confirm") ? "confirmed" : "rejected");
+            body.put("reviewed_at", utcNow());
+            JSONArray updated = requestRows(
+                "/rest/v1/tv_payments?id=eq." + java.net.URLEncoder.encode(paymentId, "UTF-8"),
+                "PATCH", body);
+            if (updated.length() == 0) return error("لم يتغير طلب الدفع.");
+            return success("payment_updated");
+        } catch (Exception exception) { return error(exception.getMessage()); }
+    }
+
+    private boolean isAdmin() {
+        String token = getAccessToken();
+        if (token.length() == 0) return false;
+        try {
+            String[] parts = token.split("\\.");
+            if (parts.length != 3) return false;
+            byte[] decoded = android.util.Base64.decode(parts[1],
+                android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+            JSONObject claims = new JSONObject(new String(decoded, StandardCharsets.UTF_8));
+            JSONObject metadata = claims.optJSONObject("app_metadata");
+            return metadata != null && "admin".equals(metadata.optString("role", ""));
+        } catch (Exception ignored) { return false; }
+    }
+
+    private boolean isUuid(String value) {
+        return value != null && value.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    }
+
+    private String utcNow() {
+        java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US);
+        format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        return format.format(new java.util.Date());
+    }
+
+    private String utcAfterDays(int days) {
+        java.util.Calendar calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));
+        calendar.add(java.util.Calendar.DAY_OF_YEAR, days);
+        java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US);
+        format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        return format.format(calendar.getTime());
     }
 
     private JSONArray requestRows(String path, String method, JSONObject body) throws Exception {
