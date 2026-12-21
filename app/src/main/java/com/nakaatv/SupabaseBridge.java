@@ -189,15 +189,26 @@ public class SupabaseBridge {
 
             String userFilter = java.net.URLEncoder.encode(userId, "UTF-8");
             JSONArray pending = requestRows(
-                "/rest/v1/tv_subscriptions?select=id,plan_code,status"
+                "/rest/v1/tv_subscriptions?select=id,plan_code,status,created_at"
                     + "&user_id=eq." + userFilter
                     + "&plan_code=eq." + encodedPlan
-                    + "&status=eq.pending&limit=1",
+                    + "&status=eq.pending&order=created_at.asc&limit=100",
                 "GET", null
             );
             String subscriptionId;
             if (pending.length() > 0) {
+                // Keep the oldest pending request and close accidental duplicates.
                 subscriptionId = pending.getJSONObject(0).optString("id", "");
+                for (int i = 1; i < pending.length(); i++) {
+                    String duplicateId = pending.getJSONObject(i).optString("id", "");
+                    if (isUuid(duplicateId)) {
+                        JSONObject duplicateStatus = new JSONObject();
+                        duplicateStatus.put("status", "cancelled");
+                        requestRows("/rest/v1/tv_subscriptions?id=eq."
+                            + java.net.URLEncoder.encode(duplicateId, "UTF-8"),
+                            "PATCH", duplicateStatus);
+                    }
+                }
             } else {
                 JSONObject body = new JSONObject();
                 body.put("user_id", userId);
@@ -301,12 +312,34 @@ public class SupabaseBridge {
         if (!isAdmin()) return error("هذه الصفحة مخصصة للمسؤول فقط.");
         try {
             JSONObject result = new JSONObject();
-            result.put("subscriptions", requestRows(
+            JSONArray subscriptions = requestRows(
                 "/rest/v1/tv_subscriptions?select=id,user_id,plan_code,status,starts_at,ends_at,created_at&order=created_at.desc&limit=200",
-                "GET", null));
-            result.put("payments", requestRows(
+                "GET", null);
+            JSONArray payments = requestRows(
                 "/rest/v1/tv_payments?select=id,user_id,subscription_id,amount_dzd,method,reference,status,created_at&order=created_at.desc&limit=200",
-                "GET", null));
+                "GET", null);
+            JSONArray profiles = requestRows(
+                "/rest/v1/tv_profiles?select=user_id,display_name,phone&limit=1000",
+                "GET", null);
+            java.util.HashMap<String, JSONObject> profileByUser = new java.util.HashMap<>();
+            for (int i = 0; i < profiles.length(); i++) {
+                JSONObject profile = profiles.getJSONObject(i);
+                profileByUser.put(profile.optString("user_id", ""), profile);
+            }
+            for (int i = 0; i < subscriptions.length(); i++) {
+                JSONObject row = subscriptions.getJSONObject(i);
+                JSONObject profile = profileByUser.get(row.optString("user_id", ""));
+                row.put("display_name", profile == null ? "" : profile.optString("display_name", ""));
+                row.put("phone", profile == null ? "" : profile.optString("phone", ""));
+            }
+            for (int i = 0; i < payments.length(); i++) {
+                JSONObject row = payments.getJSONObject(i);
+                JSONObject profile = profileByUser.get(row.optString("user_id", ""));
+                row.put("display_name", profile == null ? "" : profile.optString("display_name", ""));
+                row.put("phone", profile == null ? "" : profile.optString("phone", ""));
+            }
+            result.put("subscriptions", subscriptions);
+            result.put("payments", payments);
             result.put("ok", true);
             return result.toString();
         } catch (Exception exception) { return error(exception.getMessage()); }
@@ -507,7 +540,30 @@ public class SupabaseBridge {
             "user_id,display_name,phone",
             userId
         );
-        return rows.length() > 0 ? rows.getJSONObject(0) : new JSONObject();
+        if (rows.length() > 0) return rows.getJSONObject(0);
+
+        // Backfill the signed-in user's own profile from Auth metadata.
+        HttpURLConnection authConnection = openJsonConnection("/auth/v1/user", "GET");
+        authConnection.setDoOutput(false);
+        int authStatus = authConnection.getResponseCode();
+        String authResponse = readResponse(authStatus >= 400
+            ? authConnection.getErrorStream() : authConnection.getInputStream());
+        authConnection.disconnect();
+        if (authStatus < 200 || authStatus >= 300) return new JSONObject();
+
+        JSONObject authUser = new JSONObject(authResponse);
+        JSONObject metadata = authUser.optJSONObject("user_metadata");
+        if (metadata == null) metadata = new JSONObject();
+        String displayName = metadata.optString("display_name", "").trim();
+        String phone = metadata.optString("phone", "").trim();
+        if (displayName.length() == 0 && phone.length() == 0) return new JSONObject();
+
+        JSONObject profileBody = new JSONObject();
+        profileBody.put("user_id", userId);
+        profileBody.put("display_name", displayName);
+        profileBody.put("phone", phone);
+        JSONArray created = requestRows("/rest/v1/tv_profiles", "POST", profileBody);
+        return created.length() > 0 ? created.getJSONObject(0) : profileBody;
     }
 
     private JSONArray getPayments(String userId) throws Exception {
