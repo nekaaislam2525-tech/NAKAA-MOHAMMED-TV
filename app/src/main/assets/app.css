@@ -344,3 +344,4 @@ header{position:relative;padding-top:58px}
 .tv-settings-action:disabled{opacity:.7;cursor:wait}
 .tv-settings-status{padding:8px 10px;border-radius:10px;background:#071629;min-height:40px}
 .tv-settings-panel{box-shadow:0 18px 45px #0005}
+\n\n.tv-match-panel{margin:14px 0;padding:20px;border:1px solid #d7ad4c66;border-radius:18px;background:linear-gradient(145deg,#142b49,#081426);text-align:center}.tv-match-live{display:inline-block;padding:8px 13px;border-radius:30px;background:#57232c;color:#ffb0b0;font-weight:bold}.tv-match-panel p{line-height:1.8;color:#c8d5ea}.tv-match-button{width:100%;min-height:50px;border:1px solid #f4cc69;border-radius:12px;background:linear-gradient(135deg,#e9c779,#b98b3e);color:#101a2a;font:inherit;font-weight:bold}\n
