@@ -73,10 +73,8 @@ public class MainActivity extends Activity {
                     playbackWeb.setWebChromeClient(new WebChromeClient());
                     playbackWeb.setWebViewClient(new WebViewClient() {
                         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                            if (!request.isForMainFrame()) return false;
                             return !isOfficialHost(request.getUrl().getHost());
-                        }
-                        @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                            return !isOfficialHost(android.net.Uri.parse(url).getHost());
                         }
                     });
                     root.addView(playbackWeb, new LinearLayout.LayoutParams(
