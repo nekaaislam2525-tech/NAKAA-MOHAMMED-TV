@@ -1109,7 +1109,8 @@
   }
 
   addAccountSection(document.querySelector("main"));
-  setupApplicationSettings();\n  setupMatchCenter();
+  setupApplicationSettings();
+  setupMatchCenter();
   addAdminSection(document.querySelector("main"));
   setupMainNavigation(document.querySelector("main"));
   window.NAKAA_TV_UI = {
