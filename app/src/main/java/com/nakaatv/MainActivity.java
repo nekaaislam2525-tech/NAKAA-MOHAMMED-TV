@@ -38,7 +38,9 @@ public class MainActivity extends Activity {
         String value = host.toLowerCase();
         return value.equals("aljazeera.com") || value.endsWith(".aljazeera.com")
             || value.equals("euronews.com") || value.endsWith(".euronews.com")
-            || value.equals("nhk.or.jp") || value.endsWith(".nhk.or.jp");
+            || value.equals("nhk.or.jp") || value.endsWith(".nhk.or.jp")
+            || value.equals("bein.com") || value.endsWith(".bein.com")
+            || value.equals("entv.dz") || value.endsWith(".entv.dz");
     }
 
     public void openOfficialStream(final String streamUrl) {
