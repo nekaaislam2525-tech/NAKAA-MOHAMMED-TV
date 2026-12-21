@@ -338,85 +338,108 @@
     return labels;
   }
 
+  function classifyChannel(channel, categories) {
+    var name = String(channel.name_ar || channel.name_fr || "").toLowerCase();
+    var category = "";
+    for (var i = 0; i < categories.length; i++) {
+      if (categories[i].id === channel.category_id) {
+        category = String(categories[i].name_ar || categories[i].name_fr || "");
+        break;
+      }
+    }
+    if (/bein|بي.?إن/.test(name)) return "bein";
+    if (/تونسي|تونس|tunisi/.test(name + " " + category)) return "tunisia";
+    if (/جزائر|الجزائر|alg[eé]r|tv[1-6]|canal alg[eé]rie/.test(name + " " + category)) return "algeria";
+    if (/رياض|sport/.test(category + " " + name)) return "sports";
+    return "other";
+  }
+
   function renderCatalog(data) {
-    if (
-      !data ||
-      !Array.isArray(data.categories) ||
-      !Array.isArray(data.channels) ||
-      !Array.isArray(data.plans)
-    ) {
+    if (!data || !Array.isArray(data.categories) || !Array.isArray(data.channels) || !Array.isArray(data.plans)) {
       throw new TypeError("بيانات القنوات والخطط غير صالحة.");
     }
-
     var channelsView = document.querySelector(".channels");
     var plansView = document.querySelector(".plans");
-    if (!channelsView || !plansView) {
-      throw new Error("أقسام القنوات والخطط غير موجودة.");
-    }
-
+    if (!channelsView || !plansView) throw new Error("أقسام القنوات والخطط غير موجودة.");
     var categories = activeRows(data.categories, "sort_order");
     var channels = activeRows(data.channels, "sort_order");
     var plans = activeRows(data.plans, "code");
-    var channelCards = [];
-
-    channels.forEach(function (channel) {
-      var card = el("article", "card", "");
-      var name = nameOf(channel) || "قناة";
-      card.appendChild(renderLogo(channel));
-      card.appendChild(el("h3", "", name));
-
-      for (var i = 0; i < categories.length; i++) {
-        if (categories[i].id === channel.category_id) {
-          card.appendChild(el("p", "", nameOf(categories[i])));
-          break;
-        }
-      }
-      if (channel.description_ar) {
-        card.appendChild(el("p", "", channel.description_ar));
-      }
-      if (channel.is_free) {
-        card.appendChild(el("p", "", "متاحة مجاناً"));
-      }
-      channelCards.push(card);
-    });
-
-    if (!channelCards.length) {
-      channelCards.push(el("p", "card", "لا توجد قنوات نشطة حالياً."));
+    var groups = [
+      { id: "sports", label: "القنوات الرياضية", icon: "🏆" },
+      { id: "algeria", label: "القنوات الجزائرية", icon: "🇩🇿" },
+      { id: "tunisia", label: "القنوات التونسية", icon: "🇹🇳" },
+      { id: "bein", label: "قنوات beIN SPORTS", icon: "📡" }
+    ];
+    var filter = document.getElementById("tv-channel-filters");
+    if (!filter) {
+      filter = el("nav", "tv-channel-filters", "");
+      filter.id = "tv-channel-filters";
+      channelsView.parentNode.insertBefore(filter, channelsView);
     }
-
+    clear(filter);
+    clear(channelsView);
+    var channelGroups = { sports: [], algeria: [], tunisia: [], bein: [] };
+    channels.forEach(function (channel) {
+      var key = classifyChannel(channel, categories);
+      if (channelGroups[key]) channelGroups[key].push(channel);
+    });
+    var status = document.getElementById("tv-channel-status");
+    if (!status) {
+      status = el("p", "tv-channel-status", "");
+      status.id = "tv-channel-status";
+      channelsView.parentNode.insertBefore(status, channelsView);
+    }
+    function showGroup(groupId) {
+      Array.prototype.forEach.call(filter.children, function (button) {
+        button.setAttribute("aria-pressed", String(button.getAttribute("data-group") === groupId));
+      });
+      clear(channelsView);
+      var rows = channelGroups[groupId] || [];
+      if (!rows.length) {
+        channelsView.appendChild(el("p", "card tv-empty", groupId === "tunisia" ?
+          "لا توجد قنوات تونسية مضافة حالياً." : "لا توجد قنوات في هذا التصنيف حالياً."));
+        return;
+      }
+      rows.forEach(function (channel) {
+        var card = el("article", "card tv-channel-card", "");
+        card.appendChild(renderLogo(channel));
+        card.appendChild(el("h3", "", nameOf(channel) || "قناة"));
+        if (channel.description_ar) card.appendChild(el("p", "", channel.description_ar));
+        if (channel.is_free) card.appendChild(el("p", "tv-muted", "متاحة مجاناً"));
+        var play = el("button", "tv-play-button", "تشغيل القناة");
+        play.type = "button";
+        play.addEventListener("click", function () {
+          status.textContent = "القناة موجودة في القائمة، لكن لا يوجد لها رابط بث موثّق في قاعدة البيانات حتى الآن.";
+        });
+        card.appendChild(play);
+        channelsView.appendChild(card);
+      });
+    }
+    groups.forEach(function (group) {
+      var button = el("button", "tv-filter-button", group.icon + " " + group.label);
+      button.type = "button";
+      button.setAttribute("data-group", group.id);
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", function () {
+        status.textContent = "";
+        showGroup(group.id);
+      });
+      filter.appendChild(button);
+    });
+    showGroup("sports");
     var planCards = [];
     plans.forEach(function (plan) {
       var card = el("article", "card", "");
-      card.appendChild(
-        el("h3", "", plan.name_ar || plan.code || "خطة"),
-      );
+      card.appendChild(el("h3", "", plan.name_ar || plan.code || "خطة"));
       var amount = Number(plan.monthly_price_dzd);
-      var price =
-        !isFinite(amount)
-          ? "السعر غير محدد"
-          : amount === 0
-            ? "مجانية"
-            : String(amount) + " دج / شهر";
+      var price = !isFinite(amount) ? "السعر غير محدد" : amount === 0 ? "مجانية" : String(amount) + " دج / شهر";
       card.appendChild(el("div", "price", price));
-
-      featureLabels(plan.features).forEach(function (feature) {
-        card.appendChild(el("p", "tv-dynamic-features", feature));
-      });
+      featureLabels(plan.features).forEach(function (feature) { card.appendChild(el("p", "tv-dynamic-features", feature)); });
       planCards.push(card);
     });
-
-    if (!planCards.length) {
-      planCards.push(el("p", "card", "لا توجد خطط نشطة حالياً."));
-    }
-
-    clear(channelsView);
+    if (!planCards.length) planCards.push(el("p", "card", "لا توجد خطط نشطة حالياً."));
     clear(plansView);
-    channelCards.forEach(function (card) {
-      channelsView.appendChild(card);
-    });
-    planCards.forEach(function (card) {
-      plansView.appendChild(card);
-    });
+    planCards.forEach(function (card) { plansView.appendChild(card); });
   }
 
   function renderAccount(data) {
