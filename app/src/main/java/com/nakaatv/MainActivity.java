@@ -316,7 +316,7 @@ public class MainActivity extends Activity {
 
     // Automatically verifies a complete 6-12 digit PIN after the user pauses typing.
     private void enableAutoPinVerification(final EditText input, final AlertDialog dialog,
-                                           final Runnable onSuccess, final String errorMessage) {
+                                           final Runnable onSuccess, final String errorMessage, final boolean developerPin) {
         final Handler handler = new Handler(Looper.getMainLooper());
         final Runnable[] pending = new Runnable[1];
         input.addTextChangedListener(new TextWatcher() {
@@ -328,7 +328,8 @@ public class MainActivity extends Activity {
                 if (!pin.matches("[0-9]{6,12}")) return;
                 pending[0] = new Runnable() {
                     @Override public void run() {
-                        if (dialog.isShowing() && verifyPinForAutoEntry(pin)) {
+                        boolean valid = developerPin ? verifyDeveloperPin(pin) : verifyLocalPin(pin);
+                        if (dialog.isShowing() && valid) {
                             dialog.dismiss();
                             onSuccess.run();
                         } else if (dialog.isShowing() && input.getText().toString().equals(pin)) {
@@ -342,9 +343,6 @@ public class MainActivity extends Activity {
         });
     }
 
-    private boolean verifyPinForAutoEntry(String pin) {
-        return verifyLocalPin(pin) || verifyDeveloperPin(pin);
-    }
 
     private void showDeveloperPinGate() {
         if (!hasDeveloperPin()) {
@@ -368,7 +366,7 @@ public class MainActivity extends Activity {
                     @Override public void run() {
                         web.evaluateJavascript("window.NAKAA_TV_UI && window.NAKAA_TV_UI.showDeveloperPanel();", null);
                     }
-                }, "PIN المطوّر غير صحيح");
+                }, "PIN المطوّر غير صحيح", true);
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         if (!verifyDeveloperPin(input.getText().toString())) { input.setText(""); input.setError("PIN المطوّر غير صحيح"); return; }
@@ -489,7 +487,7 @@ public class MainActivity extends Activity {
                             appUnlocked = true;
                             lockDialogVisible = false;
                         }
-                    }, "رمز PIN غير صحيح");
+                    }, "رمز PIN غير صحيح", false);
                 }
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
