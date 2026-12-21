@@ -247,7 +247,12 @@
       ),
     );
 
-    main.appendChild(root);
+    // Keep account access near the top of the screen, immediately after the welcome panel.
+    if (main.children.length > 0) {
+      main.insertBefore(root, main.children[1] || null);
+    } else {
+      main.appendChild(root);
+    }
     select("login");
   }
 
