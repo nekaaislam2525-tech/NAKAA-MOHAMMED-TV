@@ -148,10 +148,11 @@ public class SupabaseBridge {
                     context.startActivity(launch);
                     return success("bein_official_app_opened");
                 }
-                Intent browser = new Intent(Intent.ACTION_VIEW, uri);
-                browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(browser);
-                return success("bein_official_web_fallback");
+                if (context instanceof MainActivity) {
+                    ((MainActivity) context).openOfficialStream(uri.toString());
+                    return success("bein_official_webview_fallback");
+                }
+                return error("مشغل القناة داخل التطبيق غير متاح.");
             }
             if (!(context instanceof MainActivity)) return error("مشغل البث داخل التطبيق غير متاح.");
             final String safeUrl = uri.toString();
