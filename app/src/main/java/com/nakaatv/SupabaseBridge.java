@@ -134,7 +134,8 @@ public class SupabaseBridge {
                  host.equals("echoroukonline.com") || host.endsWith(".echoroukonline.com") ||
                  host.equals("player.dzsecurity.net") ||
                  host.equals("youtube.com") || host.endsWith(".youtube.com") ||
-                 host.equals("youtube-nocookie.com") || host.endsWith(".youtube-nocookie.com"));
+                 host.equals("youtube-nocookie.com") || host.endsWith(".youtube-nocookie.com") ||
+                  host.equals("shahid.mbc.net") || host.endsWith(".shahid.mbc.net"));
             if (!official) return error("هذا المصدر ليس ضمن قائمة المواقع الرسمية المعتمدة.");
             if (!(context instanceof MainActivity)) return error("مشغل البث داخل التطبيق غير متاح.");
             final String safeUrl = uri.toString();
