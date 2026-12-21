@@ -69,6 +69,8 @@ public class MainActivity extends Activity {
                     playbackWeb = new WebView(MainActivity.this);
                     playbackWeb.getSettings().setJavaScriptEnabled(true);
                     playbackWeb.getSettings().setDomStorageEnabled(true);
+                    android.webkit.CookieManager.getInstance().setAcceptCookie(true);
+                    android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(playbackWeb, true);
                     playbackWeb.getSettings().setMediaPlaybackRequiresUserGesture(false);
                     playbackWeb.setWebChromeClient(new WebChromeClient());
                     playbackWeb.setWebViewClient(new WebViewClient() {
