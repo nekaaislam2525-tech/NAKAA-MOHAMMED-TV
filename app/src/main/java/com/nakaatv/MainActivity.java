@@ -1,6 +1,20 @@
 package com.nakaatv;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.widget.EditText;
+import android.widget.Toast;
+import android.util.Base64;
+import java.security.SecureRandom;
+import java.security.spec.KeySpec;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import java.util.concurrent.Executor;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebChromeClient;
@@ -28,6 +42,12 @@ import java.security.MessageDigest;
 public class MainActivity extends Activity {
     private WebView web;
     private WebView playbackWeb;
+    private boolean appUnlocked = false;
+    private boolean lockDialogVisible = false;
+    private static final String LOCK_PREFS = "naka_local_app_lock";
+    private static final String LOCK_SALT = "pin_salt";
+    private static final String LOCK_HASH = "pin_hash";
+    private static final int PIN_ITERATIONS = 120000;
     private static final String UPDATE_MANIFEST =
         "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json";
 
@@ -64,6 +84,174 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (!appUnlocked && !lockDialogVisible) showAppLock();
+    }
+
+    @Override protected void onStop() {
+        appUnlocked = false;
+        super.onStop();
+    }
+
+    private void showAppLock() {
+        if (isFinishing()) return;
+        if (!hasLocalPin()) { showPinDialog(true); return; }
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            lockDialogVisible = true;
+            final AlertDialog gate = new AlertDialog.Builder(this)
+                .setTitle("حماية التطبيق")
+                .setMessage("افتح التطبيق بالبصمة أو أدخل رمز PIN.")
+                .setPositiveButton("إدخال PIN", null)
+                .setNegativeButton("البصمة", null)
+                .setCancelable(false).create();
+            gate.setOnShowListener(new DialogInterface.OnShowListener() {
+                @Override public void onShow(DialogInterface d) {
+                    gate.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            gate.dismiss(); lockDialogVisible = false; showPinDialog(false);
+                        }
+                    });
+                    gate.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            gate.dismiss(); lockDialogVisible = false; showBiometricPrompt();
+                        }
+                    });
+                }
+            });
+            gate.show();
+        } else showPinDialog(false);
+    }
+
+    private boolean hasLocalPin() {
+        android.content.SharedPreferences p = getSharedPreferences(LOCK_PREFS, MODE_PRIVATE);
+        return p.contains(LOCK_HASH) && p.contains(LOCK_SALT);
+    }
+
+    private void showPinDialog(final boolean setup) {
+        if (isFinishing()) return;
+        lockDialogVisible = true;
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setHint(setup ? "رمز من 6 إلى 12 رقماً" : "أدخل رمز PIN");
+        input.setPadding(48, 24, 48, 24);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle(setup ? "إنشاء رمز حماية" : "فتح التطبيق")
+            .setMessage(setup ? "أنشئ رمز PIN خاصاً بهذا التطبيق." : "أدخل رمز الحماية للمتابعة.")
+            .setView(input).setCancelable(false)
+            .setPositiveButton(setup ? "متابعة" : "فتح", null).create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override public void onShow(DialogInterface d) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        final String pin = input.getText().toString();
+                        if (setup) {
+                            if (!pin.matches("[0-9]{6,12}")) { input.setError("استعمل من 6 إلى 12 رقماً"); return; }
+                            dialog.dismiss(); showPinConfirmation(pin);
+                        } else if (verifyLocalPin(pin)) {
+                            appUnlocked = true; lockDialogVisible = false; dialog.dismiss();
+                        } else {
+                            input.setText(""); input.setError("الرمز غير صحيح");
+                            Toast.makeText(MainActivity.this, "رمز PIN غير صحيح", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+            }
+        });
+        dialog.show();
+    }
+
+    private void showPinConfirmation(final String firstPin) {
+        lockDialogVisible = true;
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setHint("أعد إدخال الرمز");
+        input.setPadding(48, 24, 48, 24);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("تأكيد رمز الحماية").setView(input).setCancelable(false)
+            .setPositiveButton("حفظ", null).create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override public void onShow(DialogInterface d) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (!firstPin.equals(input.getText().toString())) {
+                            input.setText(""); input.setError("الرمزان غير متطابقين"); return;
+                        }
+                        try {
+                            saveLocalPin(firstPin); appUnlocked = true; lockDialogVisible = false;
+                            dialog.dismiss();
+                            Toast.makeText(MainActivity.this, "تم إعداد حماية التطبيق", Toast.LENGTH_LONG).show();
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this, "تعذر حفظ رمز الحماية", Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        });
+        dialog.show();
+    }
+
+    private void saveLocalPin(String pin) throws Exception {
+        byte[] salt = new byte[16]; new SecureRandom().nextBytes(salt);
+        byte[] hash = derivePinHash(pin, salt);
+        getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).edit()
+            .putString(LOCK_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+            .putString(LOCK_HASH, Base64.encodeToString(hash, Base64.NO_WRAP)).commit();
+    }
+
+    private boolean verifyLocalPin(String pin) {
+        try {
+            android.content.SharedPreferences p = getSharedPreferences(LOCK_PREFS, MODE_PRIVATE);
+            byte[] salt = Base64.decode(p.getString(LOCK_SALT, ""), Base64.NO_WRAP);
+            byte[] expected = Base64.decode(p.getString(LOCK_HASH, ""), Base64.NO_WRAP);
+            return MessageDigest.isEqual(expected, derivePinHash(pin, salt));
+        } catch (Exception e) { return false; }
+    }
+
+    private byte[] derivePinHash(String pin, byte[] salt) throws Exception {
+        PBEKeySpec spec = new PBEKeySpec(pin.toCharArray(), salt, PIN_ITERATIONS, 256);
+        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).getEncoded();
+    }
+
+    private void showBiometricPrompt() {
+        if (android.os.Build.VERSION.SDK_INT < 28) { showPinDialog(false); return; }
+        try {
+            lockDialogVisible = true;
+            final Executor executor = new Executor() {
+                @Override public void execute(Runnable command) {
+                    new Handler(Looper.getMainLooper()).post(command);
+                }
+            };
+            android.hardware.biometrics.BiometricPrompt prompt =
+                new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                    .setTitle("فتح NAKAA MOHAMMED TV")
+                    .setSubtitle("استخدم البصمة أو وسيلة القياس الحيوي المدعومة")
+                    .setDescription("يمكنك دائماً الرجوع إلى رمز PIN.")
+                    .setNegativeButton("استخدام PIN", executor, new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface dialog, int which) {
+                            lockDialogVisible = false; showPinDialog(false);
+                        }
+                    }).build();
+            prompt.authenticate(new CancellationSignal(), executor,
+                new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(
+                        android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
+                        appUnlocked = true; lockDialogVisible = false;
+                    }
+                    @Override public void onAuthenticationError(int code, CharSequence message) {
+                        lockDialogVisible = false;
+                        if (!appUnlocked && !isFinishing()) showPinDialog(false);
+                    }
+                    @Override public void onAuthenticationFailed() {
+                        Toast.makeText(MainActivity.this, "لم يتم التعرف، حاول مجدداً أو استخدم PIN", Toast.LENGTH_SHORT).show();
+                    }
+                });
+        } catch (Exception e) { lockDialogVisible = false; showPinDialog(false); }
     }
 
     private void loadLocalApp(File dir) {
