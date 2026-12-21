@@ -669,8 +669,8 @@
       if (group === "bein") {
         officialFallbacks.push({
           channelId: channel.id,
-          source_name: "بوابة beIN CONNECT الرسمية — تتطلب اشتراكاً",
-          stream_url: "https://connect.bein.com/en/live/html/"
+          source_name: "بوابة beIN CONNECT الرسمية — اختر القناة بعد تسجيل الدخول",
+          stream_url: "https://connect.bein.net/"
         });
       }
       if (/القناة الأولى|التلفزيون الجزائري|programme national|tv ?1|الأولى/.test(channelName)) {
