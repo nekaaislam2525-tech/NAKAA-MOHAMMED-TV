@@ -10,8 +10,8 @@ android {
         applicationId 'com.nakaatv'
         minSdk 23
         targetSdk 35
-        versionCode 10
-        versionName '1.1.0'
+        versionCode 11
+        versionName '1.1.1'
         buildConfigField "String", "SUPABASE_URL", "\"${System.getenv("SUPABASE_URL") ?: ""}\""
         buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", "\"${System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""}\""
     }
