@@ -675,7 +675,7 @@
     function isOfficialPageUrl(value) {
       try {
         var host = new URL(value).hostname.toLowerCase();
-        return ["aljazeera.com","euronews.com","nhk.or.jp","bein.com","bein.net","entv.dz","ennaharonline.com","echoroukonline.com"].some(function (domain) {
+        return ["aljazeera.com","euronews.com","nhk.or.jp","bein.com","bein.net","entv.dz","ennaharonline.com","echoroukonline.com","youtube.com","youtube-nocookie.com"].some(function (domain) {
           return host === domain || host.endsWith("." + domain);
         });
       } catch (_) { return false; }
@@ -818,7 +818,7 @@
         if (channel.description_ar) card.appendChild(el("p", "", channel.description_ar));
         var directSources = channelSources.filter(function (source) { return isDirectMediaUrl(source.stream_url); });
         var pageSources = channelSources.filter(function (source) { return !isDirectMediaUrl(source.stream_url) && isOfficialPageUrl(source.stream_url); });
-        card.appendChild(el("p", "tv-source-state", directSources.length ? "● رابط فيديو مباشر" : pageSources.length ? "● صفحة البث الرسمية — قد يلزم تشغيل الفيديو داخلها" : "○ لا يوجد مصدر رسمي مسجل"));
+        card.appendChild(el("p", "tv-source-state", directSources.length ? "● رابط فيديو مباشر" : pageSources.length ? "● مصدر البث الرسمي — مشغّل القناة فقط" : "○ لا يوجد مصدر رسمي مسجل"));
         if (channel.is_free) card.appendChild(el("p", "tv-muted", "متاحة مجاناً"));
         var actions = el("div", "tv-channel-actions", "");
         var favorite = el("button", "tv-favorite-button", favorites.indexOf(channel.id) !== -1 ? "★ محفوظة" : "☆ أضف للمفضلة");
@@ -835,7 +835,7 @@
         });
         actions.appendChild(favorite);
         var selectedSource = directSources[0] || pageSources[0] || null;
-        var play = el("button", "tv-play-button", directSources.length ? "▶ تشغيل الفيديو" : pageSources.length ? "▶ فتح صفحة البث الرسمية" : "لا يوجد مصدر رسمي متاح");
+        var play = el("button", "tv-play-button", directSources.length ? "▶ تشغيل الفيديو" : pageSources.length ? "▶ مشاهدة البث" : "لا يوجد مصدر رسمي متاح");
         play.type = "button";
         play.disabled = !selectedSource;
         play.addEventListener("click", function () {
@@ -844,7 +844,7 @@
           try {
             result = JSON.parse(window.AndroidSupabase.openStream(selectedSource.stream_url));
             status.textContent = result.ok
-              ? (isDirectMediaUrl(selectedSource.stream_url) ? "تم فتح مشغّل الفيديو." : "فُتحت صفحة القناة الرسمية. اضغط تشغيل داخل الصفحة إذا ظهر مشغّل الفيديو.")
+              ? (isDirectMediaUrl(selectedSource.stream_url) ? "تم فتح مشغّل الفيديو." : "تم فتح مصدر القناة؛ يجري عرض مشغّل الفيديو وحده.")
               : (result.error || "تعذر فتح المصدر الرسمي.");
           } catch (error) {
             status.textContent = "تعذر فتح المصدر الرسمي على هذا الجهاز حالياً.";
