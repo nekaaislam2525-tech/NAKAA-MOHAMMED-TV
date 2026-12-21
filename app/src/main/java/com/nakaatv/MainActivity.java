@@ -122,14 +122,33 @@ public class MainActivity extends Activity {
     public void openDeveloperContact() {
         runOnUiThread(new Runnable() {
             @Override public void run() {
-                try {
-                    android.content.Intent intent = new android.content.Intent(
-                        android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://github.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/issues"));
-                    startActivity(intent);
-                } catch (Exception error) {
-                    Toast.makeText(MainActivity.this, "تعذر فتح صفحة التواصل", Toast.LENGTH_SHORT).show();
-                }
+                new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("معلومات المطور")
+                    .setMessage("الاسم: إسلام نكاع\\nالمدينة: قسنطينة\\nالهاتف: 0667151032\\nالبريد الإلكتروني: nekaaislam2525@gmail.com")
+                    .setPositiveButton("اتصال بالمطور", new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface dialog, int which) {
+                            try {
+                                startActivity(new android.content.Intent(
+                                    android.content.Intent.ACTION_DIAL,
+                                    android.net.Uri.parse("tel:0667151032")));
+                            } catch (Exception error) {
+                                Toast.makeText(MainActivity.this, "تعذر فتح تطبيق الاتصال", Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    })
+                    .setNeutralButton("إرسال بريد", new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface dialog, int which) {
+                            try {
+                                startActivity(new android.content.Intent(
+                                    android.content.Intent.ACTION_SENDTO,
+                                    android.net.Uri.parse("mailto:nekaaislam2525@gmail.com")));
+                            } catch (Exception error) {
+                                Toast.makeText(MainActivity.this, "تعذر فتح تطبيق البريد", Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    })
+                    .setNegativeButton("إغلاق", null)
+                    .show();
             }
         });
     }
