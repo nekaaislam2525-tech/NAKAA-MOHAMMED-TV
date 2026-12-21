@@ -1054,6 +1054,11 @@
     if(tutorial)tutorial.addEventListener("click",function(){
       showStatus("رابط الفيديو التوضيحي لم يُضف بعد. أرسل رابط الفيديو لنربطه هنا.");
     });
+    var developer=document.getElementById("tv-settings-developer");
+    var developerPanel=document.getElementById("tv-developer-panel");
+    var developerClose=document.getElementById("tv-developer-close");
+    if(developer)developer.addEventListener("click",function(){if(window.AndroidApp && typeof window.AndroidApp.openDeveloperAccess==="function") window.AndroidApp.openDeveloperAccess(); else showStatus("PIN المطوّر متاح داخل تطبيق Android فقط.");});
+    if(developerClose)developerClose.addEventListener("click",function(){if(developerPanel)developerPanel.hidden=true;});
     var lock=document.getElementById("tv-settings-lock");
     if(lock)lock.addEventListener("click",function(){
       if(window.AndroidApp && typeof window.AndroidApp.openLockSettings==="function") window.AndroidApp.openLockSettings();
@@ -1068,6 +1073,7 @@
   window.NAKAA_TV_UI = {
     renderCatalog: renderCatalog,
     renderAccount: renderAccount,
+    showDeveloperPanel: function () { var panel=document.getElementById("tv-developer-panel"); if(panel){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"center"});} },
   };
   refreshSessionAndCatalog();
 })();
