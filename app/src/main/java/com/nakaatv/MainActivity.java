@@ -163,6 +163,25 @@ public class MainActivity extends Activity {
         return result.toString();
     }
 
+    private static final String PLAYER_ONLY_SCRIPT =
+        "(function(){"
+        + "if(window.__nakaPlayerOnlyInstalled)return;window.__nakaPlayerOnlyInstalled=true;"
+        + "function isolate(){try{var all=[].slice.call(document.querySelectorAll('video,iframe'));"
+        + "var candidates=all.filter(function(e){var r=e.getBoundingClientRect();var s=getComputedStyle(e);return r.width>180&&r.height>90&&s.display!=='none'&&s.visibility!=='hidden';});"
+        + "if(!candidates.length)return; candidates.sort(function(a,b){var x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return (y.width*y.height)-(x.width*x.height);});"
+        + "var target=candidates[0];var r=target.getBoundingClientRect();"
+        + "document.documentElement.style.cssText='margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important';"
+        + "document.body.style.cssText='margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important';"
+        + "var node=target;while(node&&node!==document.body&&node!==document.documentElement){var parent=node.parentElement;if(!parent)break;"
+        + "[].slice.call(parent.children).forEach(function(sibling){if(sibling!==node)sibling.style.setProperty('display','none','important');});node=parent;}"
+        + "target.style.setProperty('position','fixed','important');target.style.setProperty('left','0','important');target.style.setProperty('top','0','important');"
+        + "target.style.setProperty('width','100vw','important');target.style.setProperty('height','100vh','important');target.style.setProperty('max-width','100vw','important');target.style.setProperty('max-height','100vh','important');"
+        + "target.style.setProperty('margin','0','important');target.style.setProperty('z-index','2147483647','important');target.style.setProperty('background','#000','important');"
+        + "if(target.tagName==='VIDEO'){target.setAttribute('controls','controls');target.setAttribute('playsinline','playsinline');target.style.setProperty('object-fit','contain','important');}"
+        + "}catch(e){}}"
+        + "isolate();var count=0;var timer=setInterval(function(){isolate();if(++count>40)clearInterval(timer);},750);"
+        + "if(window.MutationObserver){var observer=new MutationObserver(isolate);observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true});setTimeout(function(){observer.disconnect();},45000);}"
+        + "})();";
     private boolean isOfficialHost(String host) {
         if (host == null) return false;
         String value = host.toLowerCase();
@@ -196,13 +215,6 @@ public class MainActivity extends Activity {
                     });
                     root.addView(back, new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-                    TextView hint = new TextView(MainActivity.this);
-                    hint.setText("البث الرسمي للقناة — قد يستغرق التحميل بضع ثوانٍ");
-                    hint.setTextColor(Color.WHITE);
-                    hint.setGravity(Gravity.CENTER);
-                    hint.setPadding(8, 8, 8, 8);
-                    root.addView(hint, new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
                     playbackWeb = new WebView(MainActivity.this);
                     playbackWeb.getSettings().setJavaScriptEnabled(true);
                     playbackWeb.getSettings().setDomStorageEnabled(true);
@@ -214,6 +226,11 @@ public class MainActivity extends Activity {
                         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                             if (!request.isForMainFrame()) return false;
                             return !isOfficialHost(request.getUrl().getHost());
+                        }
+                        @Override public void onPageFinished(WebView view, String url) {
+                            super.onPageFinished(view, url);
+                            // Keep the broadcaster's video/iframe only; hide surrounding site navigation and content.
+                            view.evaluateJavascript(PLAYER_ONLY_SCRIPT, null);
                         }
                     });
                     root.addView(playbackWeb, new LinearLayout.LayoutParams(
