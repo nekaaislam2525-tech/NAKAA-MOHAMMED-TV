@@ -1032,7 +1032,19 @@
   }
 
 
-  function setupMatchCenter() {\n    var button=document.getElementById("tv-open-match-center");\n    if(!button)return;\n    button.addEventListener("click",function(){\n      if(window.AndroidApp && typeof window.AndroidApp.openMatchCenter==="function"){\n        window.AndroidApp.openMatchCenter();\n      } else {\n        window.open("https://www.livescores.com/football/","_blank");\n      }\n    });\n  }\n\n  function setupApplicationSettings() {
+  function setupMatchCenter() {
+    var button = document.getElementById("tv-open-match-center");
+    if (!button) return;
+    button.addEventListener("click", function () {
+      if (window.AndroidApp && typeof window.AndroidApp.openMatchCenter === "function") {
+        window.AndroidApp.openMatchCenter();
+      } else {
+        window.open("https://www.livescores.com/football/", "_blank");
+      }
+    });
+  }
+
+  function setupApplicationSettings() {
     var panel=document.getElementById("tv-settings-panel");
     var open=document.getElementById("tv-settings-open");
     var close=document.getElementById("tv-settings-close");
