@@ -159,11 +159,12 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 new AlertDialog.Builder(MainActivity.this)
                     .setTitle("إعدادات حماية التطبيق")
-                    .setMessage("يمكنك فتح التطبيق برمز PIN أو بالبصمة/الوجه إذا كان جهازك يدعمهما. تغيير PIN يتطلب التحقق من الرمز الحالي. إعداد نقش مستقل للتطبيق يحتاج إلى تفعيله في تحديث لاحق.")
-                    .setPositiveButton("تغيير PIN", new DialogInterface.OnClickListener() {
-                        @Override public void onClick(DialogInterface dialog, int which) {
-                            showChangePinDialog();
-                        }
+                    .setMessage("يمكنك إدارة رمز فتح التطبيق ورمز المطوّر كلٌّ على حدة.")
+                    .setPositiveButton("تغيير PIN التطبيق", new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface dialog, int which) { showChangePinDialog(); }
+                    })
+                    .setNeutralButton("إعداد PIN المطوّر", new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface dialog, int which) { showDeveloperPinSettings(); }
                     })
                     .setNegativeButton("إغلاق", null)
                     .show();
@@ -171,6 +172,126 @@ public class MainActivity extends Activity {
         });
     }
 
+    private static final String DEV_PIN_PREFS = "naka_developer_pin";
+    private static final String DEV_PIN_SALT = "developer_pin_salt";
+    private static final String DEV_PIN_HASH = "developer_pin_hash";
+
+    @android.webkit.JavascriptInterface
+    public void openDeveloperAccess() {
+        runOnUiThread(new Runnable() { @Override public void run() { showDeveloperPinGate(); } });
+    }
+
+    private boolean hasDeveloperPin() {
+        android.content.SharedPreferences p = getSharedPreferences(DEV_PIN_PREFS, MODE_PRIVATE);
+        return p.contains(DEV_PIN_HASH) && p.contains(DEV_PIN_SALT);
+    }
+
+    private boolean verifyDeveloperPin(String pin) {
+        try {
+            android.content.SharedPreferences p = getSharedPreferences(DEV_PIN_PREFS, MODE_PRIVATE);
+            byte[] salt = Base64.decode(p.getString(DEV_PIN_SALT, ""), Base64.NO_WRAP);
+            byte[] expected = Base64.decode(p.getString(DEV_PIN_HASH, ""), Base64.NO_WRAP);
+            return MessageDigest.isEqual(expected, derivePinHash(pin, salt));
+        } catch (Exception e) { return false; }
+    }
+
+    private void saveDeveloperPin(String pin) throws Exception {
+        byte[] salt = new byte[16]; new SecureRandom().nextBytes(salt);
+        byte[] hash = derivePinHash(pin, salt);
+        boolean saved = getSharedPreferences(DEV_PIN_PREFS, MODE_PRIVATE).edit()
+            .putString(DEV_PIN_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+            .putString(DEV_PIN_HASH, Base64.encodeToString(hash, Base64.NO_WRAP)).commit();
+        if (!saved) throw new Exception("تعذر حفظ PIN المطوّر");
+    }
+
+    private void showDeveloperPinSettings() {
+        if (!hasDeveloperPin()) { showDeveloperPinSetup(); return; }
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setHint("أدخل PIN المطوّر الحالي");
+        new AlertDialog.Builder(this).setTitle("التحقق من PIN المطوّر").setView(input)
+            .setPositiveButton("متابعة", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface dialog, int which) {
+                    if (verifyDeveloperPin(input.getText().toString())) showDeveloperPinSetup();
+                    else Toast.makeText(MainActivity.this, "PIN المطوّر غير صحيح", Toast.LENGTH_LONG).show();
+                }
+            }).setNegativeButton("إلغاء", null).show();
+    }
+
+    private void showDeveloperPinSetup() {
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setHint("رمز المطوّر من 6 إلى 12 رقماً");
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle(hasDeveloperPin() ? "تغيير PIN المطوّر" : "إنشاء PIN المطوّر")
+            .setMessage("هذا الرمز مستقل عن PIN فتح التطبيق.")
+            .setView(input).setPositiveButton("متابعة", null).setNegativeButton("إلغاء", null).create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override public void onShow(DialogInterface d) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        final String pin = input.getText().toString();
+                        if (!pin.matches("[0-9]{6,12}")) { input.setError("استعمل من 6 إلى 12 رقماً"); return; }
+                        dialog.dismiss(); showDeveloperPinConfirmation(pin);
+                    }
+                });
+            }
+        });
+        dialog.show();
+    }
+
+    private void showDeveloperPinConfirmation(final String firstPin) {
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setHint("أعد إدخال PIN المطوّر");
+        final AlertDialog dialog = new AlertDialog.Builder(this).setTitle("تأكيد PIN المطوّر")
+            .setView(input).setPositiveButton("حفظ", null).setNegativeButton("إلغاء", null).create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override public void onShow(DialogInterface d) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (!firstPin.equals(input.getText().toString())) { input.setText(""); input.setError("الرمزان غير متطابقين"); return; }
+                        try { saveDeveloperPin(firstPin); dialog.dismiss(); Toast.makeText(MainActivity.this, "تم حفظ PIN المطوّر بشكل مستقل", Toast.LENGTH_LONG).show(); }
+                        catch (Exception e) { Toast.makeText(MainActivity.this, "تعذر حفظ PIN المطوّر", Toast.LENGTH_LONG).show(); }
+                    }
+                });
+            }
+        });
+        dialog.show();
+    }
+
+    private void showDeveloperPinGate() {
+        if (!hasDeveloperPin()) {
+            new AlertDialog.Builder(this).setTitle("PIN المطوّر غير مُعد")
+                .setMessage("أنشئ PIN المطوّر أولاً من إعدادات الحماية.")
+                .setPositiveButton("إعداد PIN", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) { showDeveloperPinSetup(); }
+                }).setNegativeButton("إلغاء", null).show();
+            return;
+        }
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setHint("أدخل PIN المطوّر");
+        final AlertDialog dialog = new AlertDialog.Builder(this).setTitle("دخول وضع المطوّر")
+            .setMessage("أدخل الرمز الخاص بالمطوّر.").setView(input)
+            .setPositiveButton("فتح", null).setNegativeButton("إلغاء", null).create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override public void onShow(DialogInterface d) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (!verifyDeveloperPin(input.getText().toString())) { input.setText(""); input.setError("PIN المطوّر غير صحيح"); return; }
+                        dialog.dismiss();
+                        web.evaluateJavascript("window.NAKAA_TV_UI && window.NAKAA_TV_UI.showDeveloperPanel();", null);
+                    }
+                });
+            }
+        });
+        dialog.show();
+    }
     private void showChangePinDialog() {
         if (!hasLocalPin()) { showPinDialog(true); return; }
         final EditText input = new EditText(this);
