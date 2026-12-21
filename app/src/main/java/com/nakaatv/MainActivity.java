@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     private static final String LOCK_PREFS = "naka_local_app_lock";
     private static final String LOCK_SALT = "pin_salt";
     private static final String LOCK_HASH = "pin_hash";
+    private static final String LOCK_PIN_LENGTH = "pin_length";
     private static final int PIN_ITERATIONS = 120000;
     private File appDir;
     private static final String UPDATE_MANIFEST =
@@ -234,6 +235,7 @@ public class MainActivity extends Activity {
     private static final String DEV_PIN_PREFS = "naka_developer_pin";
     private static final String DEV_PIN_SALT = "developer_pin_salt";
     private static final String DEV_PIN_HASH = "developer_pin_hash";
+    private static final String DEV_PIN_LENGTH = "developer_pin_length";
 
     @android.webkit.JavascriptInterface
     public void openDeveloperAccess() {
@@ -259,7 +261,8 @@ public class MainActivity extends Activity {
         byte[] hash = derivePinHash(pin, salt);
         boolean saved = getSharedPreferences(DEV_PIN_PREFS, MODE_PRIVATE).edit()
             .putString(DEV_PIN_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
-            .putString(DEV_PIN_HASH, Base64.encodeToString(hash, Base64.NO_WRAP)).commit();
+            .putString(DEV_PIN_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
+            .putInt(DEV_PIN_LENGTH, pin.length()).commit();
         if (!saved) throw new Exception("تعذر حفظ PIN المطوّر");
     }
 
@@ -323,11 +326,16 @@ public class MainActivity extends Activity {
     }
 
 
-    // Automatically verifies a complete 6-12 digit PIN after the user pauses typing.
+    // Auto-verifies the saved PIN length. Legacy PINs without a stored length are
+    // checked as prefixes without clearing a partially entered code.
     private void enableAutoPinVerification(final EditText input, final AlertDialog dialog,
                                            final Runnable onSuccess, final String errorMessage, final boolean developerPin) {
         final Handler handler = new Handler(Looper.getMainLooper());
         final Runnable[] pending = new Runnable[1];
+        final android.content.SharedPreferences prefs = getSharedPreferences(
+            developerPin ? DEV_PIN_PREFS : LOCK_PREFS, MODE_PRIVATE);
+        final int expectedLength = prefs.getInt(
+            developerPin ? DEV_PIN_LENGTH : LOCK_PIN_LENGTH, 0);
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) {}
@@ -335,6 +343,7 @@ public class MainActivity extends Activity {
                 if (pending[0] != null) handler.removeCallbacks(pending[0]);
                 final String pin = editable.toString();
                 if (!pin.matches("[0-9]{6,12}")) return;
+                if (expectedLength > 0 && pin.length() != expectedLength) return;
                 pending[0] = new Runnable() {
                     @Override public void run() {
                         boolean valid = developerPin ? verifyDeveloperPin(pin) : verifyLocalPin(pin);
@@ -342,12 +351,14 @@ public class MainActivity extends Activity {
                             dialog.dismiss();
                             onSuccess.run();
                         } else if (dialog.isShowing() && input.getText().toString().equals(pin)) {
-                            input.setError(errorMessage);
-                            input.setText("");
+                            if (expectedLength > 0 || pin.length() == 12) {
+                                input.setError(errorMessage);
+                                input.setText("");
+                            }
                         }
                     }
                 };
-                handler.postDelayed(pending[0], 180);
+                handler.postDelayed(pending[0], 220);
             }
         });
     }
@@ -487,14 +498,19 @@ public class MainActivity extends Activity {
         lockDialogVisible = true;
         final EditText input = new EditText(this);
         input.setSingleLine(true);
+        input.setTextSize(25);
+        input.setLetterSpacing(0.28f);
+        input.setGravity(android.view.Gravity.CENTER);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        input.setHint(setup ? "رمز من 6 إلى 12 رقماً" : "أدخل رمز PIN");
-        input.setPadding(48, 24, 48, 24);
+        input.setHint(setup ? "●  ●  ●  ●  ●  ●" : "أدخل رمز PIN");
+        input.setPadding(24, 22, 24, 22);
+        input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF2878FF));
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12)});
         final AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle(setup ? "إنشاء رمز حماية" : "فتح التطبيق")
-            .setMessage(setup ? "أنشئ رمز PIN خاصاً بهذا التطبيق." : "أدخل رمز الحماية للمتابعة.")
+            .setTitle(setup ? "🔐 إنشاء رمز حماية" : "🔐 فتح التطبيق")
+            .setMessage(setup ? "أنشئ رمزاً من 6 إلى 12 رقماً." : "أدخل رمزك؛ سيتم فتح التطبيق تلقائياً عند اكتماله.")
             .setView(input).setCancelable(false)
-            .setPositiveButton(setup ? "متابعة" : "فتح", null).create();
+            .setPositiveButton(setup ? "متابعة" : "فتح", setup ? null : null).create();
         dialog.setOnShowListener(new DialogInterface.OnShowListener() {
             @Override public void onShow(DialogInterface d) {
                 if (!setup) {
@@ -505,20 +521,25 @@ public class MainActivity extends Activity {
                         }
                     }, "رمز PIN غير صحيح", false);
                 }
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        final String pin = input.getText().toString();
-                        if (setup) {
+                if (setup) {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            final String pin = input.getText().toString();
                             if (!pin.matches("[0-9]{6,12}")) { input.setError("استعمل من 6 إلى 12 رقماً"); return; }
                             dialog.dismiss(); showPinConfirmation(pin);
-                        } else if (verifyLocalPin(pin)) {
-                            appUnlocked = true; lockDialogVisible = false; dialog.dismiss();
-                        } else {
-                            input.setText(""); input.setError("الرمز غير صحيح");
-                            Toast.makeText(MainActivity.this, "رمز PIN غير صحيح", Toast.LENGTH_SHORT).show();
                         }
-                    }
-                });
+                    });
+                } else {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
+                    input.requestFocus();
+                    input.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            android.view.inputmethod.InputMethodManager imm =
+                                (android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+                            if (imm != null) imm.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                        }
+                    }, 180);
+                }
             }
         });
         dialog.show();
@@ -560,7 +581,8 @@ public class MainActivity extends Activity {
         byte[] hash = derivePinHash(pin, salt);
         getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).edit()
             .putString(LOCK_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
-            .putString(LOCK_HASH, Base64.encodeToString(hash, Base64.NO_WRAP)).commit();
+            .putString(LOCK_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
+            .putInt(LOCK_PIN_LENGTH, pin.length()).commit();
     }
 
     private boolean verifyLocalPin(String pin) {
