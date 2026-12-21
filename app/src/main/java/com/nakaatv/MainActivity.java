@@ -12,16 +12,31 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.graphics.Color;
 import android.view.Gravity;
+import android.webkit.CookieManager;
+import android.util.Log;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
 
 public class MainActivity extends Activity {
     private WebView web;
     private WebView playbackWeb;
+    private static final String UPDATE_MANIFEST =
+        "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json";
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setAllowFileAccess(true);
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(
@@ -30,7 +45,121 @@ public class MainActivity extends Activity {
             "AndroidSupabase"
         );
         setContentView(web);
-        web.loadUrl("file:///android_asset/index.html");
+        final File appDir = new File(getFilesDir(), "webapp");
+        try {
+            if (!new File(appDir, "index.html").exists()) copyBundledAssets(appDir);
+            loadLocalApp(appDir);
+        } catch (Exception error) {
+            Log.e("NakaTVUpdate", "Unable to prepare local app", error);
+        }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    boolean changed = checkAndApplyWebUpdate(appDir);
+                    if (changed) runOnUiThread(new Runnable() {
+                        @Override public void run() { loadLocalApp(appDir); }
+                    });
+                } catch (Exception error) {
+                    Log.w("NakaTVUpdate", "Update unavailable; keeping installed app", error);
+                }
+            }
+        }).start();
+    }
+
+    private void loadLocalApp(File dir) {
+        File index = new File(dir, "index.html");
+        web.loadUrl("file://" + index.getAbsolutePath());
+    }
+
+    private void copyBundledAssets(File dir) throws Exception {
+        if (!dir.exists() && !dir.mkdirs()) throw new Exception("Cannot create app directory");
+        String[] names = {"index.html", "app.css", "app.js"};
+        for (String name : names) {
+            File target = new File(dir, name);
+            InputStream in = getAssets().open(name);
+            FileOutputStream out = new FileOutputStream(target);
+            copy(in, out);
+            in.close(); out.close();
+        }
+    }
+
+    private boolean checkAndApplyWebUpdate(File dir) throws Exception {
+        byte[] manifestBytes = download(UPDATE_MANIFEST);
+        JSONObject manifest = new JSONObject(new String(manifestBytes, "UTF-8"));
+        JSONArray files = manifest.getJSONArray("files");
+        String[] allowed = {"index.html", "app.css", "app.js"};
+        File[] temps = new File[allowed.length];
+        boolean changed = false;
+        for (int i = 0; i < allowed.length; i++) {
+            JSONObject item = null;
+            for (int j = 0; j < files.length(); j++) {
+                JSONObject candidate = files.getJSONObject(j);
+                if (allowed[i].equals(candidate.optString("name"))) item = candidate;
+            }
+            if (item == null) throw new Exception("Missing update asset: " + allowed[i]);
+            byte[] data = download(item.getString("url"));
+            String actual = gitBlobSha1(data);
+            if (!actual.equalsIgnoreCase(item.getString("gitBlobSha1"))) {
+                throw new Exception("Update integrity check failed: " + allowed[i]);
+            }
+            File current = new File(dir, allowed[i]);
+            if (!current.exists() || !actual.equalsIgnoreCase(gitBlobSha1(readFile(current)))) changed = true;
+            temps[i] = new File(dir, allowed[i] + ".update");
+            FileOutputStream out = new FileOutputStream(temps[i]);
+            out.write(data); out.close();
+        }
+        if (changed) {
+            // Replace styles and script first; replace HTML last.
+            for (int i = 1; i < allowed.length; i++) replaceFile(temps[i], new File(dir, allowed[i]));
+            replaceFile(temps[0], new File(dir, allowed[0]));
+        } else {
+            for (File temp : temps) if (temp.exists()) temp.delete();
+        }
+        return changed;
+    }
+
+    private void replaceFile(File source, File target) throws Exception {
+        if (target.exists() && !target.delete()) throw new Exception("Cannot replace " + target.getName());
+        if (!source.renameTo(target)) throw new Exception("Cannot install " + target.getName());
+    }
+
+    private byte[] download(String address) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setConnectTimeout(12000);
+        connection.setReadTimeout(20000);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("User-Agent", "NAKAA-MOHAMMED-TV-Android");
+        try {
+            int code = connection.getResponseCode();
+            if (code != 200) throw new Exception("Update server HTTP " + code);
+            InputStream in = connection.getInputStream();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            copy(in, out);
+            in.close();
+            return out.toByteArray();
+        } finally { connection.disconnect(); }
+    }
+
+    private void copy(InputStream in, java.io.OutputStream out) throws Exception {
+        byte[] buffer = new byte[8192];
+        int count;
+        while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+    }
+
+    private byte[] readFile(File file) throws Exception {
+        FileInputStream in = new FileInputStream(file);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        copy(in, out); in.close();
+        return out.toByteArray();
+    }
+
+    private String gitBlobSha1(byte[] data) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-1");
+        digest.update(("blob " + data.length + "\\0").getBytes("UTF-8"));
+        byte[] hash = digest.digest(data);
+        StringBuilder result = new StringBuilder();
+        for (byte value : hash) result.append(String.format("%02x", value & 0xff));
+        return result.toString();
     }
 
     private boolean isOfficialHost(String host) {
@@ -74,8 +203,8 @@ public class MainActivity extends Activity {
                     playbackWeb = new WebView(MainActivity.this);
                     playbackWeb.getSettings().setJavaScriptEnabled(true);
                     playbackWeb.getSettings().setDomStorageEnabled(true);
-                    android.webkit.CookieManager.getInstance().setAcceptCookie(true);
-                    android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(playbackWeb, true);
+                    CookieManager.getInstance().setAcceptCookie(true);
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(playbackWeb, true);
                     playbackWeb.getSettings().setMediaPlaybackRequiresUserGesture(false);
                     playbackWeb.setWebChromeClient(new WebChromeClient());
                     playbackWeb.setWebViewClient(new WebViewClient() {
