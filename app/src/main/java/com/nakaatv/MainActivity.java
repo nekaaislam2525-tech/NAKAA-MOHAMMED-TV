@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
             || value.equals("euronews.com") || value.endsWith(".euronews.com")
             || value.equals("nhk.or.jp") || value.endsWith(".nhk.or.jp")
             || value.equals("bein.com") || value.endsWith(".bein.com")
+            || value.equals("bein.net") || value.endsWith(".bein.net")
             || value.equals("entv.dz") || value.endsWith(".entv.dz");
     }
 
