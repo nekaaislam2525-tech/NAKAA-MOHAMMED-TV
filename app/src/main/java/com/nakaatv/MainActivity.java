@@ -35,8 +35,12 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.UnknownHostException;
+import java.net.SocketTimeoutException;
+import javax.net.ssl.SSLException;
 import java.security.MessageDigest;
 
 public class MainActivity extends Activity {
@@ -110,7 +114,7 @@ public class MainActivity extends Activity {
                     Log.w("NakaTVUpdate", "Manual update failed", error);
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
-                            Toast.makeText(MainActivity.this, "تعذر التحديث الآن. تحقق من الإنترنت وحاول لاحقاً.", Toast.LENGTH_LONG).show();
+                            new AlertDialog.Builder(MainActivity.this).setTitle("تعذر تحديث التطبيق").setMessage(getUpdateErrorMessage(error)).setPositiveButton("حسناً", null).show();
                         }
                     });
                 }
@@ -518,6 +522,42 @@ public class MainActivity extends Activity {
             copy(in, out);
             in.close(); out.close();
         }
+    }
+
+
+    private String getUpdateErrorMessage(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof UnknownHostException) {
+                return "تعذر الوصول إلى خادم التحديث GitHub. تحقق من اتصال الهاتف أو جرّب شبكة أخرى.";
+            }
+            if (current instanceof SocketTimeoutException) {
+                return "انتهت مهلة الاتصال بخادم التحديث. جرّب مرة أخرى بعد قليل.";
+            }
+            if (current instanceof SSLException) {
+                return "تعذر إنشاء اتصال آمن بخادم التحديث. تحقق من تاريخ ووقت الهاتف ثم أعد المحاولة.";
+            }
+            String message = current.getMessage();
+            if (message != null) {
+                if (message.startsWith("Update server HTTP ")) {
+                    return "رفض خادم التحديث الطلب (" + message.substring("Update server HTTP ".length()) + "). قد يكون رابط الملف غير متاح مؤقتاً.";
+                }
+                if (message.startsWith("Update integrity check failed:")) {
+                    return "فشل التحقق من سلامة ملف التحديث: " + message.substring(message.indexOf(':') + 1).trim() + ". لم يتم تثبيته.";
+                }
+                if (message.startsWith("Missing update asset:")) {
+                    return "ملف التحديث ناقص على الخادم: " + message.substring(message.indexOf(':') + 1).trim() + ".";
+                }
+                if (message.contains("Cannot replace") || message.contains("Cannot install")) {
+                    return "تم الوصول إلى التحديث لكن تعذر حفظه داخل التطبيق. أعد تشغيل التطبيق وحاول مجدداً.";
+                }
+            }
+            current = current.getCause();
+        }
+        String detail = error == null ? null : error.getMessage();
+        return "حدث خطأ أثناء قراءة ملفات التحديث أو تثبيتها.\nالتفاصيل: " +
+            (detail == null || detail.length() == 0 ? "غير متاحة" : detail) +
+            "\nملفات التطبيق الحالية لم تُحذف.";
     }
 
     private boolean checkAndApplyWebUpdate(File dir) throws Exception {
