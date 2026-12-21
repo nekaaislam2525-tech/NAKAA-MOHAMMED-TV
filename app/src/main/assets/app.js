@@ -661,7 +661,7 @@
     function isDirectMediaUrl(value) {
       try {
         var parsed = new URL(value);
-        return parsed.protocol === "https:" && /\\.(m3u8|mpd|mp4|webm)$/i.test(parsed.pathname);
+        return parsed.protocol === "https:" && /\.(m3u8|mpd|mp4|webm)$/i.test(parsed.pathname);
       } catch (_) {
         return false;
       }
@@ -670,7 +670,7 @@
       return isDirectMediaUrl(source.stream_url);
     });
     var sourceByChannel = {};
-    sources.forEach(function (source) {
+    playableSources.forEach(function (source) {
       if (!sourceByChannel[source.channel_id]) sourceByChannel[source.channel_id] = [];
       sourceByChannel[source.channel_id].push(source);
     });
