@@ -131,7 +131,8 @@ public class SupabaseBridge {
                  host.equals("bein.net") || host.endsWith(".bein.net") ||
                  host.equals("entv.dz") || host.endsWith(".entv.dz") ||
                  host.equals("ennaharonline.com") || host.endsWith(".ennaharonline.com") ||
-                 host.equals("echoroukonline.com") || host.endsWith(".echoroukonline.com"));
+                 host.equals("echoroukonline.com") || host.endsWith(".echoroukonline.com") ||
+                 host.equals("player.dzsecurity.net"));
             if (!official) return error("هذا المصدر ليس ضمن قائمة المواقع الرسمية المعتمدة.");
             if (!(context instanceof MainActivity)) return error("مشغل البث داخل التطبيق غير متاح.");
             final String safeUrl = uri.toString();
