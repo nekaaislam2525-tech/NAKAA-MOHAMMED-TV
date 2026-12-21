@@ -112,3 +112,11 @@
   background: #512b3b;
   font: inherit;
 }
+
+.tv-channel-filters{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0 16px}
+.tv-filter-button,.tv-play-button{border:1px solid #49658a;border-radius:11px;padding:11px 13px;background:#17385c;color:#fff;font:inherit;cursor:pointer}
+.tv-filter-button[aria-pressed="true"]{background:#d7ad4c;color:#071b3d;border-color:#f4cc69;font-weight:bold}
+.tv-channel-card{display:flex;flex-direction:column;align-items:center;gap:8px}
+.tv-play-button{width:100%;margin-top:8px;background:#254b78}
+.tv-channel-status{min-height:1.5em;color:#f4cc69;line-height:1.7}
+.tv-empty{grid-column:1/-1}
