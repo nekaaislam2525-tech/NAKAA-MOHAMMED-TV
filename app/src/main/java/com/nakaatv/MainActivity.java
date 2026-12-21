@@ -973,7 +973,9 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (playbackWeb != null) {
+        if (directPlayer != null) {
+            closeOfficialStream();
+        } else if (playbackWeb != null) {
             if (playbackWeb.canGoBack()) playbackWeb.goBack();
             else closeOfficialStream();
         } else if (web != null && web.canGoBack()) web.goBack();
