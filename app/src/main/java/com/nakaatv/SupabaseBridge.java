@@ -89,8 +89,8 @@ public class SupabaseBridge {
     @JavascriptInterface
     public String getCatalog() {
         if (!isConfigured()) return error("لم يتم توفير إعداد Supabase.");
-        if (getAccessToken().length() == 0) return error("يلزم تسجيل الدخول.");
 
+        // Anonymous catalog reads are restricted by Supabase RLS policies.
         try {
             JSONObject result = new JSONObject();
             result.put("categories", getRows("tv_categories",
