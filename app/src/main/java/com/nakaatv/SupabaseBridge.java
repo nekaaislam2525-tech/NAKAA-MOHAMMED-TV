@@ -137,6 +137,13 @@ public class SupabaseBridge {
                  host.equals("youtube.com") || host.endsWith(".youtube.com") ||
                  host.equals("youtube-nocookie.com") || host.endsWith(".youtube-nocookie.com") ||
                   host.equals("shahid.mbc.net") || host.endsWith(".shahid.mbc.net"));
+            String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
+            boolean directMedia = path.matches("(?s).*\\\\.(m3u8|mpd|mp4|webm)$");
+            if (directMedia) {
+                if (!(context instanceof MainActivity)) return error("مشغل الفيديو غير متاح.");
+                ((MainActivity) context).openDirectMedia(uri.toString());
+                return success("native_player_opened");
+            }
             if (!official) return error("هذا المصدر ليس ضمن قائمة المواقع الرسمية المعتمدة.");
             if (host.equals("bein.com") || host.endsWith(".bein.com") ||
                 host.equals("bein.net") || host.endsWith(".bein.net")) {
