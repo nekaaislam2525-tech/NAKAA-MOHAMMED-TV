@@ -356,6 +356,7 @@ public class SupabaseBridge {
                 row.put("display_name", profile == null ? "" : profile.optString("display_name", ""));
                 row.put("phone", profile == null ? "" : profile.optString("phone", ""));
             }
+            result.put("customers", profiles);
             result.put("subscriptions", subscriptions);
             result.put("payments", payments);
             result.put("ok", true);
