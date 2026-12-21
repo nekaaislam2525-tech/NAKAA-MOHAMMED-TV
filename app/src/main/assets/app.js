@@ -673,16 +673,29 @@
           stream_url: "https://connect.bein.net/"
         });
       }
+      if (/النهار|ennahar/.test(channelName)) {
+        officialFallbacks.push({
+          channelId: channel.id,
+          source_name: "النهار TV — صفحة البث الحي الرسمية",
+          stream_url: "https://www.ennaharonline.com/live/"
+        });
+      } else if (/الشروق|echorouk/.test(channelName)) {
+        officialFallbacks.push({
+          channelId: channel.id,
+          source_name: "الشروق TV — صفحة البث الحي الرسمية",
+          stream_url: "https://www.echoroukonline.com/live"
+        });
+      }
       if (/القناة الأولى|التلفزيون الجزائري|programme national|tv ?1|الأولى/.test(channelName)) {
         officialFallbacks.push({
           channelId: channel.id,
-          source_name: "التلفزيون الجزائري — TV1 الرسمية",
+          source_name: "التلفزيون الجزائري — صفحة TV1 الرسمية",
           stream_url: "https://www.entv.dz/ar/tv1"
         });
       } else if (/canal alg[eé]rie|كانال ألجيري|قناة الجزائر|tv ?2/.test(channelName)) {
         officialFallbacks.push({
           channelId: channel.id,
-          source_name: "التلفزيون الجزائري — Canal Algérie الرسمية",
+          source_name: "التلفزيون الجزائري — صفحة Canal Algérie الرسمية",
           stream_url: "https://www.entv.dz/ar/tv2"
         });
       }
