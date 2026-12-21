@@ -155,7 +155,7 @@ public class MainActivity extends Activity {
 
     private String gitBlobSha1(byte[] data) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-1");
-        digest.update(("blob " + data.length + "\\0").getBytes("UTF-8"));
+        digest.update(("blob " + data.length + " ").getBytes("UTF-8"));\n        digest.update((byte) 0);
         byte[] hash = digest.digest(data);
         StringBuilder result = new StringBuilder();
         for (byte value : hash) result.append(String.format("%02x", value & 0xff));
