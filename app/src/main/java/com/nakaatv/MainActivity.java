@@ -62,7 +62,9 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        appUnlocked = getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).getBoolean(LOCK_SESSION, false);
+        android.content.SharedPreferences lockPrefs = getSharedPreferences(LOCK_PREFS, MODE_PRIVATE);
+        appUnlocked = !lockPrefs.getBoolean("pin_enabled", true)
+            || lockPrefs.getBoolean(LOCK_SESSION, false);
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
@@ -453,12 +455,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        android.content.SharedPreferences lockPrefs = getSharedPreferences(LOCK_PREFS, MODE_PRIVATE);
+        appUnlocked = !lockPrefs.getBoolean("pin_enabled", true)
+            || lockPrefs.getBoolean(LOCK_SESSION, false);
         if (!appUnlocked && !lockDialogVisible) showAppLock();
     }
 
     @Override protected void onStop() {
-        // Keep the successful unlock across app exits and process restarts.
-        // The PIN remains stored; clearing app data resets this remembered session.
         super.onStop();
     }
 
@@ -520,7 +523,8 @@ public class MainActivity extends Activity {
                     enableAutoPinVerification(input, dialog, new Runnable() {
                         @Override public void run() {
                             appUnlocked = true;
-                            getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).edit().putBoolean(LOCK_SESSION, true).apply();
+                            getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).edit()
+                                .putBoolean("pin_enabled", true).putBoolean(LOCK_SESSION, true).commit();
                             lockDialogVisible = false;
                         }
                     }, "رمز PIN غير صحيح", false);
@@ -568,7 +572,8 @@ public class MainActivity extends Activity {
                         }
                         try {
                             saveLocalPin(firstPin); appUnlocked = true;
-                            getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).edit().putBoolean(LOCK_SESSION, true).apply();
+                            getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).edit()
+                                .putBoolean("pin_enabled", true).putBoolean(LOCK_SESSION, true).commit();
                             lockDialogVisible = false;
                             dialog.dismiss();
                             Toast.makeText(MainActivity.this, "تم إعداد حماية التطبيق", Toast.LENGTH_LONG).show();
@@ -588,7 +593,9 @@ public class MainActivity extends Activity {
         getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).edit()
             .putString(LOCK_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
             .putString(LOCK_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
-            .putInt(LOCK_PIN_LENGTH, pin.length()).commit();
+            .putInt(LOCK_PIN_LENGTH, pin.length())
+            .putBoolean("pin_enabled", true)
+            .putBoolean(LOCK_SESSION, true).commit();
     }
 
     private boolean verifyLocalPin(String pin) {
@@ -629,7 +636,8 @@ public class MainActivity extends Activity {
                     @Override public void onAuthenticationSucceeded(
                         android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
                         appUnlocked = true;
-                        getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).edit().putBoolean(LOCK_SESSION, true).apply();
+                        getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).edit()
+                                .putBoolean("pin_enabled", true).putBoolean(LOCK_SESSION, true).commit();
                         lockDialogVisible = false;
                     }
                     @Override public void onAuthenticationError(int code, CharSequence message) {
