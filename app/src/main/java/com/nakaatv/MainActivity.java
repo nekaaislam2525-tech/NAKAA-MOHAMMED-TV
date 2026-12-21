@@ -1,6 +1,10 @@
 package com.nakaatv;
 
 import android.app.Activity;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.PlayerView;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.os.CancellationSignal;
@@ -48,6 +52,8 @@ import java.security.MessageDigest;
 public class MainActivity extends Activity {
     private WebView web;
     private WebView playbackWeb;
+    private PlayerView directPlayerView;
+    private ExoPlayer directPlayer;
     private boolean appUnlocked = false;
     private boolean lockDialogVisible = false;
     private static final String LOCK_PREFS = "naka_local_app_lock";
@@ -909,7 +915,55 @@ public class MainActivity extends Activity {
         });
     }
 
+
+    public void openDirectMedia(final String mediaUrl) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    android.net.Uri uri = android.net.Uri.parse(mediaUrl);
+                    if (!"https".equalsIgnoreCase(uri.getScheme())) return;
+                    String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
+                    String mime = path.endsWith(".m3u8") ? MimeTypes.APPLICATION_M3U8
+                        : path.endsWith(".mpd") ? MimeTypes.APPLICATION_MPD : MimeTypes.VIDEO_MP4;
+                    closeOfficialStream();
+                    LinearLayout root = new LinearLayout(MainActivity.this);
+                    root.setOrientation(LinearLayout.VERTICAL);
+                    root.setBackgroundColor(Color.BLACK);
+                    Button back = new Button(MainActivity.this);
+                    back.setText("رجوع إلى القنوات");
+                    back.setTextColor(Color.WHITE);
+                    back.setBackgroundColor(Color.rgb(23, 56, 92));
+                    back.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View view) { closeOfficialStream(); }
+                    });
+                    root.addView(back, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                    directPlayerView = new PlayerView(MainActivity.this);
+                    directPlayerView.setUseController(true);
+                    directPlayerView.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
+                    root.addView(directPlayerView, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+                    setContentView(root);
+                    directPlayer = new ExoPlayer.Builder(MainActivity.this).build();
+                    directPlayerView.setPlayer(directPlayer);
+                    MediaItem item = new MediaItem.Builder()
+                        .setUri(uri)
+                        .setMimeType(mime)
+                        .build();
+                    directPlayer.setMediaItem(item);
+                    directPlayer.prepare();
+                    directPlayer.play();
+                } catch (Exception exception) {
+                    Toast.makeText(MainActivity.this, "تعذر تشغيل رابط البث المباشر.", Toast.LENGTH_LONG).show();
+                    closeOfficialStream();
+                }
+            }
+        });
+    }
+
     private void closeOfficialStream() {
+        if (directPlayer != null) { directPlayer.release(); directPlayer = null; }
+        if (directPlayerView != null) { directPlayerView.setPlayer(null); directPlayerView = null; }
         if (playbackWeb != null) {
             playbackWeb.stopLoading();
             playbackWeb.destroy();
@@ -927,6 +981,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (directPlayer != null) { directPlayer.release(); directPlayer = null; }
         if (playbackWeb != null) { playbackWeb.destroy(); playbackWeb = null; }
         super.onDestroy();
     }
