@@ -657,65 +657,17 @@
     var sources = Array.isArray(data.sources) ? data.sources.filter(function (source) {
       return source && source.active === true && typeof source.stream_url === "string" && /^https:\/\//i.test(source.stream_url);
     }) : [];
-    // Public official broadcaster pages remain available even if RLS hides the source table from anonymous visitors.
-    var officialFallbacks = [
-      { channelName: "الجزيرة الإنجليزية", source_name: "الجزيرة — البث الرسمي", stream_url: "https://www.aljazeera.com/video/live/" },
-      { channelName: "يورونيوز", source_name: "Euronews — البث الرسمي", stream_url: "https://www.euronews.com/live" },
-      { channelName: "NHK World Japan", source_name: "NHK World — البث الرسمي", stream_url: "https://www3.nhk.or.jp/nhkworld/en/live_tv/" }
-    ];
-    channels.forEach(function (channel) {
-      var channelName = String(channel.name_ar || channel.name_fr || "").toLowerCase();
-      var group = classifyChannel(channel, categories);
-      if (group === "bein") {
-        officialFallbacks.push({
-          channelId: channel.id,
-          source_name: "بوابة beIN CONNECT الرسمية — اختر القناة بعد تسجيل الدخول",
-          stream_url: "https://connect.bein.net/"
-        });
+    // Only treat direct media files as playable. Official website pages are not live stream URLs.
+    function isDirectMediaUrl(value) {
+      try {
+        var parsed = new URL(value);
+        return parsed.protocol === "https:" && /\\.(m3u8|mpd|mp4|webm)$/i.test(parsed.pathname);
+      } catch (_) {
+        return false;
       }
-      if (/النهار|ennahar/.test(channelName)) {
-        officialFallbacks.push({
-          channelId: channel.id,
-          source_name: "النهار TV — صفحة البث الحي الرسمية",
-          stream_url: "https://www.ennaharonline.com/live/"
-        });
-      } else if (/الشروق|echorouk/.test(channelName)) {
-        officialFallbacks.push({
-          channelId: channel.id,
-          source_name: "الشروق TV — صفحة البث الحي الرسمية",
-          stream_url: "https://www.echoroukonline.com/live"
-        });
-      }
-      if (/القناة الأولى|التلفزيون الجزائري|programme national|tv ?1|الأولى/.test(channelName)) {
-        officialFallbacks.push({
-          channelId: channel.id,
-          source_name: "التلفزيون الجزائري — صفحة TV1 الرسمية",
-          stream_url: "https://www.entv.dz/ar/tv1"
-        });
-      } else if (/canal alg[eé]rie|كانال ألجيري|قناة الجزائر|tv ?2/.test(channelName)) {
-        officialFallbacks.push({
-          channelId: channel.id,
-          source_name: "التلفزيون الجزائري — صفحة Canal Algérie الرسمية",
-          stream_url: "https://www.entv.dz/ar/tv2"
-        });
-      }
-    });
-    officialFallbacks.forEach(function (fallback) {
-      var channel = fallback.channelId
-        ? channels.filter(function (item) { return item.id === fallback.channelId; })[0]
-        : channels.filter(function (item) {
-            return String(item.name_ar || item.name_fr || "").toLowerCase() === fallback.channelName.toLowerCase();
-          })[0];
-      if (channel && !sources.some(function (source) { return source.channel_id === channel.id; })) {
-        sources.push({
-          id: "official-" + channel.id,
-          channel_id: channel.id,
-          source_name: fallback.source_name,
-          stream_url: fallback.stream_url,
-          quality: "web",
-          active: true
-        });
-      }
+    }
+    var playableSources = sources.filter(function (source) {
+      return isDirectMediaUrl(source.stream_url);
     });
     var sourceByChannel = {};
     sources.forEach(function (source) {
@@ -858,7 +810,7 @@
         var category = categories.filter(function (item) { return item.id === channel.category_id; })[0];
         if (category) card.appendChild(el("p", "tv-muted", category.name_ar || category.name_fr || ""));
         if (channel.description_ar) card.appendChild(el("p", "", channel.description_ar));
-        card.appendChild(el("p", "tv-source-state", channelSources.length ? "● " + (channelSources[0].source_name || "مصدر رسمي متاح") : (sourcesRestricted ? "🔒 سجّل الدخول لعرض المصادر المتاحة" : "○ لا يوجد مصدر رسمي متحقق منه")));
+        card.appendChild(el("p", "tv-source-state", channelSources.length ? "● رابط فيديو مباشر متاح" : "○ لا يوجد رابط فيديو مباشر متحقق منه لهذه القناة"));
         if (channel.is_free) card.appendChild(el("p", "tv-muted", "متاحة مجاناً"));
         var actions = el("div", "tv-channel-actions", "");
         var favorite = el("button", "tv-favorite-button", favorites.indexOf(channel.id) !== -1 ? "★ محفوظة" : "☆ أضف للمفضلة");
@@ -874,18 +826,18 @@
           if (favoritesOnly && at !== -1) draw();
         });
         actions.appendChild(favorite);
-        var play = el("button", "tv-play-button", channelSources.length ? "▶ فتح المصدر الرسمي" : "المصدر غير متاح حالياً");
+        var play = el("button", "tv-play-button", channelSources.length ? "▶ تشغيل البث المباشر" : "البث المباشر غير متاح حالياً");
         play.type = "button";
-        play.disabled = false;
+        play.disabled = !channelSources.length;
         play.addEventListener("click", function () {
           if (!channelSources.length) {
-            status.textContent = sourcesRestricted ? "سجّل الدخول أولاً؛ بعض مصادر البث لا تظهر للزوار حسب صلاحيات قاعدة البيانات." : "لا يتوفر لهذه القناة رابط بث رسمي أو موثق حالياً.";
+            status.textContent = "لا يوجد حالياً رابط فيديو مباشر قابل للتشغيل لهذه القناة. روابط صفحات المواقع لا تُحسب بثاً مباشراً.";
             return;
           }
           var result;
           try {
             result = JSON.parse(window.AndroidSupabase.openStream(channelSources[0].stream_url));
-            status.textContent = result.ok ? "تم فتح المصدر الرسمي. قد تحتاج إلى تسجيل الدخول أو الضغط على تشغيل لدى الناشر." : (result.error || "تعذر فتح المصدر.");
+            status.textContent = result.ok ? "تم فتح مشغّل القناة." : (result.error || "تعذر تشغيل البث.");
           } catch (error) {
             status.textContent = "تعذر فتح المصدر الرسمي على هذا الجهاز حالياً.";
           }
