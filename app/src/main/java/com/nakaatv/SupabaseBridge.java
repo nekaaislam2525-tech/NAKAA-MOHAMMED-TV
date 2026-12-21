@@ -118,19 +118,21 @@ public class SupabaseBridge {
 
     @JavascriptInterface
     public String openStream(String streamUrl) {
-        if (streamUrl == null || !streamUrl.trim().toLowerCase().startsWith("https://")) {
-            return error("رابط البث غير آمن أو غير صالح.");
-        }
+        if (streamUrl == null) return error("رابط البث غير صالح.");
         try {
-            android.content.Intent intent = new android.content.Intent(
-                android.content.Intent.ACTION_VIEW,
-                android.net.Uri.parse(streamUrl.trim())
-            );
-            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(android.content.Intent.createChooser(intent, "اختر مشغل الفيديو"));
-            return success("player_opened");
+            android.net.Uri uri = android.net.Uri.parse(streamUrl.trim());
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+            boolean official = "https".equalsIgnoreCase(uri.getScheme()) &&
+                (host.equals("aljazeera.com") || host.endsWith(".aljazeera.com") ||
+                 host.equals("euronews.com") || host.endsWith(".euronews.com") ||
+                 host.equals("nhk.or.jp") || host.endsWith(".nhk.or.jp"));
+            if (!official) return error("هذا المصدر ليس ضمن قائمة المواقع الرسمية المعتمدة.");
+            if (!(context instanceof MainActivity)) return error("مشغل البث داخل التطبيق غير متاح.");
+            final String safeUrl = uri.toString();
+            ((MainActivity) context).openOfficialStream(safeUrl);
+            return success("in_app_player_opened");
         } catch (Exception exception) {
-            return error("لا يوجد مشغل فيديو مناسب مثبت على الجهاز.");
+            return error("تعذر فتح صفحة البث الرسمية.");
         }
     }
 
