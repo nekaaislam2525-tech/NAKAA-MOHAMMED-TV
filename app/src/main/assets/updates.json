@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.1.1",
   "files": [
     {
       "name": "index.html",
@@ -14,7 +14,7 @@
     {
       "name": "app.js",
       "url": "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/app.js",
-      "gitBlobSha1": "c25dc8cd28e144de84b79fe6e99192b67addf2ce"
+      "gitBlobSha1": "27a1ff3b55ca5e865f081a37e698e30aececf1c5"
     }
   ]
 }
