@@ -1071,6 +1071,17 @@
   addAdminSection(document.querySelector("main"));
   setupMainNavigation(document.querySelector("main"));
   window.NAKAA_TV_UI = {
+    setUpdateNotice: function (available, latest, installed) {
+      var notice = document.getElementById("tv-update-notice");
+      var message = document.getElementById("tv-update-notice-text");
+      if (!notice || !message) return;
+      notice.hidden = !available;
+      if (available) {
+        message.textContent = "يتوفر تحديث جديد للتطبيق، الإصدار " + latest +
+          ". الإصدار المثبت حالياً " + installed +
+          ". افتح الإعدادات واضغط «تحديث التطبيق».";
+      }
+    },
     renderCatalog: renderCatalog,
     renderAccount: renderAccount,
     showDeveloperPanel: function () { var panel=document.getElementById("tv-developer-panel"); if(panel){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"center"});} },
