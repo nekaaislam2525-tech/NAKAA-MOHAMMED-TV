@@ -331,6 +331,7 @@
     var views=[
       ["home","الرئيسية","tv-home-view"],
       ["channels","القنوات","tv-channels-view"],
+      ["matches","المباريات","tv-matches-view"],
       ["plans","الاشتراكات","tv-plans-view"],
       ["account","حسابي","tv-account"],
       ["admin","الإدارة","tv-admin-view"]
@@ -1031,7 +1032,7 @@
   }
 
 
-  function setupApplicationSettings() {
+  function setupMatchCenter() {\n    var button=document.getElementById("tv-open-match-center");\n    if(!button)return;\n    button.addEventListener("click",function(){\n      if(window.AndroidApp && typeof window.AndroidApp.openMatchCenter==="function"){\n        window.AndroidApp.openMatchCenter();\n      } else {\n        window.open("https://www.livescores.com/football/","_blank");\n      }\n    });\n  }\n\n  function setupApplicationSettings() {
     var panel=document.getElementById("tv-settings-panel");
     var open=document.getElementById("tv-settings-open");
     var close=document.getElementById("tv-settings-close");
@@ -1096,7 +1097,7 @@
   }
 
   addAccountSection(document.querySelector("main"));
-  setupApplicationSettings();
+  setupApplicationSettings();\n  setupMatchCenter();
   addAdminSection(document.querySelector("main"));
   setupMainNavigation(document.querySelector("main"));
   window.NAKAA_TV_UI = {
