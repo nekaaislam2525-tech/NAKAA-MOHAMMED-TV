@@ -1,0 +1,102 @@
+.tv-account {
+  margin: 28px 0;
+  padding: 18px;
+  border: 1px solid #294c7b;
+  border-radius: 16px;
+  background: #102b53;
+}
+
+.tv-account h2, .tv-account h3 { color: #f4cc69; }
+
+.tv-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.tv-nav button, .tv-form button {
+  border: 1px solid #49658a;
+  border-radius: 9px;
+  padding: 9px 12px;
+  color: #fff;
+  background: #17385c;
+  font: inherit;
+}
+
+.tv-nav button[aria-selected="true"] {
+  border-color: #d7ad4c;
+  color: #071b3d;
+  background: #d7ad4c;
+}
+
+.tv-panel[hidden] { display: none; }
+
+.tv-form {
+  display: grid;
+  max-width: 440px;
+  gap: 12px;
+}
+
+.tv-field {
+  display: grid;
+  gap: 6px;
+  color: #c8d5ea;
+  font-size: 13px;
+}
+
+.tv-field input {
+  width: 100%;
+  border: 1px solid #49658a;
+  border-radius: 8px;
+  padding: 10px;
+  color: #fff;
+  background: #071b3d;
+  font: inherit;
+}
+
+.tv-field input:disabled, .tv-form button:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+.tv-offline, .tv-muted {
+  color: #b9c9df;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.tv-profile-row, .tv-subscription-row {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #294c7b;
+  border-radius: 10px;
+}
+
+.tv-logo-placeholder {
+  display: block;
+  margin: 0 auto 10px;
+  font-size: 28px;
+}
+
+.tv-dynamic-logo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 10px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.tv-dynamic-features {
+  margin: 12px 0 0;
+  padding: 0 18px 0 0;
+  color: #c8d5ea;
+  text-align: right;
+  line-height: 1.8;
+}
+
+@media (max-width: 420px) {
+  .tv-account { padding: 14px; }
+  .tv-nav button { flex: 1 1 42%; }
+}

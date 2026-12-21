@@ -1,0 +1,295 @@
+package com.nakaatv;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.webkit.JavascriptInterface;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+public class SupabaseBridge {
+    private static final String PREFS = "nakaatv_supabase";
+    private static final String ACCESS_TOKEN = "access_token";
+    private static final String REFRESH_TOKEN = "refresh_token";
+    private static final String USER_ID = "user_id";
+
+    private final Context context;
+    private final String supabaseUrl;
+    private final String publishableKey;
+
+    public SupabaseBridge(Context context, String supabaseUrl, String publishableKey) {
+        this.context = context;
+        this.supabaseUrl = normalizeUrl(supabaseUrl);
+        this.publishableKey = publishableKey == null ? "" : publishableKey.trim();
+    }
+
+    @JavascriptInterface
+    public String getStatus() {
+        JSONObject result = new JSONObject();
+        try {
+            result.put("configured", isConfigured());
+            result.put("authenticated", isConfigured() && getAccessToken().length() > 0);
+            if (!isConfigured()) {
+                result.put("message", "لم يتم توفير إعداد Supabase بعد.");
+            }
+        } catch (Exception ignored) {
+            return "{}";
+        }
+        return result.toString();
+    }
+
+    @JavascriptInterface
+    public String signIn(String email, String password) {
+        if (!isConfigured()) return error("لم يتم توفير إعداد Supabase.");
+        try {
+            JSONObject body = new JSONObject();
+            body.put("email", email);
+            body.put("password", password);
+            return authRequest("/auth/v1/token?grant_type=password", body);
+        } catch (Exception exception) {
+            return error(exception.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public String signUp(String email, String password, String displayName, String phone) {
+        if (!isConfigured()) return error("لم يتم توفير إعداد Supabase.");
+        try {
+            JSONObject body = new JSONObject();
+            body.put("email", email);
+            body.put("password", password);
+            JSONObject data = new JSONObject();
+            data.put("display_name", displayName);
+            data.put("phone", phone);
+            body.put("data", data);
+            return authRequest("/auth/v1/signup", body);
+        } catch (Exception exception) {
+            return error(exception.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public String signOut() {
+        getPrefs().edit()
+            .remove(ACCESS_TOKEN)
+            .remove(REFRESH_TOKEN)
+            .remove(USER_ID)
+            .apply();
+        return success("signed_out");
+    }
+
+    @JavascriptInterface
+    public String getCatalog() {
+        if (!isConfigured()) return error("لم يتم توفير إعداد Supabase.");
+        if (getAccessToken().length() == 0) return error("يلزم تسجيل الدخول.");
+
+        try {
+            JSONObject result = new JSONObject();
+            result.put("categories", getRows("tv_categories",
+                "id,name_ar,name_fr,sort_order,active", "sort_order.asc"));
+            result.put("channels", getRows("tv_channels",
+                "id,category_id,name_ar,name_fr,logo_url,description_ar,is_free,active,sort_order",
+                "sort_order.asc"));
+            result.put("plans", getRows("tv_plans",
+                "code,name_ar,monthly_price_dzd,active,features", "code.asc"));
+            result.put("ok", true);
+            return result.toString();
+        } catch (Exception exception) {
+            return error(exception.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public String getAccount() {
+        if (!isConfigured()) return error("لم يتم توفير إعداد Supabase.");
+        if (getAccessToken().length() == 0) return error("يلزم تسجيل الدخول.");
+
+        try {
+            String userId = getPrefs().getString(USER_ID, "");
+            JSONObject payload = new JSONObject();
+            payload.put("ok", true);
+            payload.put("profile", getProfile(userId));
+            payload.put("subscriptions", getSubscriptions(userId));
+            payload.put("historyAvailable", false);
+            payload.put("authenticated", getAccessToken().length() > 0);
+            return payload.toString();
+        } catch (Exception exception) {
+            return error(exception.getMessage());
+        }
+    }
+
+    private boolean isConfigured() {
+        return supabaseUrl.startsWith("https://") && publishableKey.length() > 0;
+    }
+
+    private String normalizeUrl(String value) {
+        if (value == null) return "";
+        String result = value.trim();
+        while (result.endsWith("/")) result = result.substring(0, result.length() - 1);
+        return result;
+    }
+
+    private SharedPreferences getPrefs() {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private String getAccessToken() {
+        return getPrefs().getString(ACCESS_TOKEN, "");
+    }
+
+    private String authRequest(String path, JSONObject body) throws Exception {
+        HttpURLConnection connection = openJsonConnection(path, "POST");
+        connection.setDoOutput(true);
+        writeBody(connection, body.toString());
+
+        int status = connection.getResponseCode();
+        String response = readResponse(status >= 400
+            ? connection.getErrorStream()
+            : connection.getInputStream());
+        connection.disconnect();
+
+        if (status < 200 || status >= 300) {
+            return error(response);
+        }
+
+        JSONObject auth = new JSONObject(response);
+        String accessToken = auth.optString("access_token", "");
+        String refreshToken = auth.optString("refresh_token", "");
+        String userId = "";
+        JSONObject user = auth.optJSONObject("user");
+        if (user != null) userId = user.optString("id", "");
+        if (accessToken.length() == 0) {
+            return error("لم تُعد الخدمة جلسة مصادقة.");
+        }
+        getPrefs().edit()
+            .putString(ACCESS_TOKEN, accessToken)
+            .putString(REFRESH_TOKEN, refreshToken)
+            .putString(USER_ID, userId)
+            .apply();
+        return success("authenticated");
+    }
+
+    private JSONArray getRows(String table, String columns, String order) throws Exception {
+        String path = "/rest/v1/" + table + "?select="
+            + java.net.URLEncoder.encode(columns, "UTF-8")
+            + "&active=eq.true&order="
+            + java.net.URLEncoder.encode(order, "UTF-8");
+        HttpURLConnection connection = openJsonConnection(path, "GET");
+        connection.setDoOutput(false);
+
+        int status = connection.getResponseCode();
+        String response = readResponse(status >= 400
+            ? connection.getErrorStream()
+            : connection.getInputStream());
+        connection.disconnect();
+
+        if (status < 200 || status >= 300) {
+            throw new Exception("تعذر تحميل " + table + " (HTTP " + status + ").");
+        }
+        return new JSONArray(response);
+    }
+
+    private JSONObject getProfile(String userId) throws Exception {
+        if (userId.length() == 0) return new JSONObject();
+        JSONArray rows = getUserRows(
+            "tv_profiles",
+            "user_id,display_name,phone",
+            userId
+        );
+        return rows.length() > 0 ? rows.getJSONObject(0) : new JSONObject();
+    }
+
+    private JSONArray getSubscriptions(String userId) throws Exception {
+        if (userId.length() == 0) return new JSONArray();
+        return getUserRows(
+            "tv_subscriptions",
+            "id,user_id,plan_code,status,starts_at,ends_at",
+            userId
+        );
+    }
+
+    private JSONArray getUserRows(String table, String columns, String userId)
+        throws Exception {
+        String path = "/rest/v1/" + table + "?select="
+            + java.net.URLEncoder.encode(columns, "UTF-8")
+            + "&user_id=eq."
+            + java.net.URLEncoder.encode(userId, "UTF-8");
+        HttpURLConnection connection = openJsonConnection(path, "GET");
+        connection.setDoOutput(false);
+
+        int status = connection.getResponseCode();
+        String response = readResponse(status >= 400
+            ? connection.getErrorStream()
+            : connection.getInputStream());
+        connection.disconnect();
+
+        if (status < 200 || status >= 300) {
+            throw new Exception("تعذر تحميل " + table + " (HTTP " + status + ").");
+        }
+        return new JSONArray(response);
+    }
+
+    private HttpURLConnection openJsonConnection(String path, String method) throws Exception {
+        URL url = new URL(supabaseUrl + path);
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setRequestMethod(method);
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(15000);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("Content-Type", "application/json");
+        connection.setRequestProperty("apikey", publishableKey);
+
+        if (getAccessToken().length() > 0) {
+            connection.setRequestProperty("Authorization", "Bearer " + getAccessToken());
+        }
+        return connection;
+    }
+
+    private void writeBody(HttpURLConnection connection, String body) throws Exception {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        connection.setFixedLengthStreamingMode(bytes.length);
+        OutputStream output = connection.getOutputStream();
+        output.write(bytes);
+        output.flush();
+        output.close();
+    }
+
+    private String readResponse(InputStream stream) throws Exception {
+        if (stream == null) return "";
+        BufferedReader reader = new BufferedReader(
+            new InputStreamReader(stream, StandardCharsets.UTF_8)
+        );
+        StringBuilder result = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) result.append(line);
+        reader.close();
+        return result.toString();
+    }
+
+    private String success(String state) {
+        try {
+            return new JSONObject().put("ok", true).put("state", state).toString();
+        } catch (Exception exception) {
+            return "{\"ok\":false}";
+        }
+    }
+
+    private String error(String message) {
+        try {
+            return new JSONObject()
+                .put("ok", false)
+                .put("error", message == null ? "تعذر إكمال العملية." : message)
+                .toString();
+        } catch (Exception exception) {
+            return "{\"ok\":false,\"error\":\"تعذر إكمال العملية.\"}";
+        }
+    }
+}

@@ -3,11 +3,16 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.nakaatv'
     compileSdk 35
+    buildFeatures {
+        buildConfig true
+    }
     defaultConfig {
         applicationId 'com.nakaatv'
         minSdk 23
         targetSdk 35
         versionCode 1
         versionName '1.0.0'
+        buildConfigField "String", "SUPABASE_URL", "\"${System.getenv("SUPABASE_URL") ?: ""}\""
+        buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", "\"${System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""}\""
     }
 }

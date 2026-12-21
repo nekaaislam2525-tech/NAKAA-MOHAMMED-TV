@@ -14,6 +14,11 @@ public class MainActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(
+            new SupabaseBridge(this, BuildConfig.SUPABASE_URL,
+                BuildConfig.SUPABASE_PUBLISHABLE_KEY),
+            "AndroidSupabase"
+        );
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
     }

@@ -1,0 +1,471 @@
+(function () {
+  "use strict";
+
+  function el(tag, className, value) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (value !== undefined && value !== null) {
+      node.textContent = String(value);
+    }
+    return node;
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function hasAccountSection(root) {
+    var nodes = [root];
+    var descendants = root.getElementsByTagName("*");
+    for (var i = 0; i < descendants.length; i++) {
+      nodes.push(descendants[i]);
+    }
+
+    var marker =
+      /(account|profile|user|auth|login|signup|حساب|ملف شخصي|الملف الشخصي|تسجيل الدخول|إنشاء حساب|مصادقة)/i;
+    for (var j = 0; j < nodes.length; j++) {
+      var node = nodes[j];
+      var className =
+        typeof node.className === "string" ? node.className : "";
+      var signature = [
+        node.id,
+        className,
+        node.getAttribute("data-section"),
+        node.getAttribute("aria-label"),
+      ].join(" ");
+
+      if (marker.test(signature)) return true;
+      if (
+        /^H[1-6]$/.test(node.tagName) &&
+        marker.test(node.textContent || "")
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function offlineForm(fields, action) {
+    var box = el("form", "tv-form", "");
+    var bridgeReady =
+      typeof window.AndroidSupabase === "object";
+    var configured = false;
+    if (bridgeReady) {
+      try {
+        configured =
+          JSON.parse(window.AndroidSupabase.getStatus()).configured === true;
+      } catch (error) {
+        configured = false;
+      }
+    }
+
+    var statusText = configured
+      ? "أدخل بياناتك للمتابعة."
+      : "المصادقة غير مفعّلة؛ يلزم توفير إعداد Supabase.";
+    box.appendChild(
+      el("p", "tv-offline", statusText),
+    );
+
+    fields.forEach(function (field) {
+      var label = el("label", "tv-field", "");
+      label.appendChild(el("span", "", field[0]));
+      var input = document.createElement("input");
+      input.type = field[1];
+      input.name = field[2];
+      input.required = true;
+      input.disabled = !configured;
+      label.appendChild(input);
+      box.appendChild(label);
+    });
+
+    var button = el("button", "", configured ? action : action + " — غير متصل");
+    button.type = "submit";
+    button.disabled = !configured;
+    box.appendChild(button);
+
+    box.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (!configured || !bridgeReady) return;
+
+      var values = {};
+      fields.forEach(function (field) {
+        var input = box.elements.namedItem(field[2]);
+        values[field[2]] = input ? input.value : "";
+      });
+
+      var result;
+      if (action === "تسجيل الدخول") {
+        result = window.AndroidSupabase.signIn(
+          values.email || "",
+          values.password || "",
+        );
+      } else {
+        result = window.AndroidSupabase.signUp(
+          values.email || "",
+          values.password || "",
+          values.display_name || "",
+          values.phone || "",
+        );
+      }
+
+      try {
+        var parsed = JSON.parse(result);
+        if (!parsed.ok) {
+          box.firstChild.textContent =
+            parsed.error || "تعذر إكمال العملية.";
+          return;
+        }
+        box.firstChild.textContent =
+          action === "تسجيل الدخول"
+            ? "تم تسجيل الدخول."
+            : "تم إنشاء الحساب أو إرسال التحقق حسب إعدادات Supabase.";
+        refreshSessionAndCatalog();
+      } catch (error) {
+        box.firstChild.textContent = "تعذر قراءة استجابة المصادقة.";
+      }
+    });
+
+    return box;
+  }
+
+  function addAccountSection(main) {
+    if (!main || hasAccountSection(main)) return;
+
+    var root = el("section", "tv-account", "");
+    root.id = "tv-account";
+    root.setAttribute("aria-labelledby", "tv-account-title");
+    root.appendChild(el("h2", "", "الحساب"));
+    root.firstChild.id = "tv-account-title";
+
+    var nav = el("div", "tv-nav", "");
+    nav.setAttribute("role", "tablist");
+    nav.setAttribute("aria-label", "أقسام الحساب");
+    root.appendChild(nav);
+
+    var definitions = [
+      ["login", "تسجيل الدخول"],
+      ["signup", "إنشاء حساب"],
+      ["profile", "الملف الشخصي"],
+      ["subscriptions", "الاشتراكات"],
+      ["history", "سجل المشاهدة"],
+    ];
+    var panels = {};
+
+    function select(name) {
+      definitions.forEach(function (definition, index) {
+        var active = definition[0] === name;
+        panels[definition[0]].hidden = !active;
+        nav.children[index].setAttribute(
+          "aria-selected",
+          String(active),
+        );
+      });
+    }
+
+    definitions.forEach(function (definition) {
+      var tab = el("button", "", definition[1]);
+      tab.type = "button";
+      tab.setAttribute("role", "tab");
+      tab.addEventListener("click", function () {
+        select(definition[0]);
+      });
+      nav.appendChild(tab);
+
+      var panel = el("section", "tv-panel", "");
+      panel.id = "tv-panel-" + definition[0];
+      panel.setAttribute("role", "tabpanel");
+      panels[definition[0]] = panel;
+      root.appendChild(panel);
+    });
+
+    panels.login.appendChild(
+      el("h3", "", "تسجيل الدخول — غير متصل"),
+    );
+    panels.login.appendChild(
+      offlineForm(
+        [
+          ["البريد الإلكتروني", "email", "email"],
+          ["كلمة المرور", "password", "password"],
+        ],
+        "تسجيل الدخول",
+      ),
+    );
+
+    panels.signup.appendChild(
+      el("h3", "", "إنشاء حساب — غير متصل"),
+    );
+    panels.signup.appendChild(
+      offlineForm(
+        [
+          ["الاسم الظاهر", "text", "display_name"],
+          ["رقم الهاتف", "tel", "phone"],
+          ["البريد الإلكتروني", "email", "email"],
+          ["كلمة المرور", "password", "password"],
+        ],
+        "إنشاء الحساب",
+      ),
+    );
+
+    panels.profile.appendChild(
+      el("h3", "", "الملف الشخصي"),
+    );
+    panels.profile.appendChild(
+      el("p", "tv-profile-row", "الاسم الظاهر: —"),
+    );
+    panels.profile.lastChild.id = "tv-profile-name";
+    panels.profile.appendChild(
+      el("p", "tv-profile-row", "رقم الهاتف: —"),
+    );
+    panels.profile.lastChild.id = "tv-profile-phone";
+    panels.profile.appendChild(
+      el(
+        "p",
+        "tv-offline",
+        "واجهة عرض غير متصلة؛ لا تُحمّل أو تعدّل بيانات tv_profiles.",
+      ),
+    );
+
+    panels.subscriptions.appendChild(
+      el("h3", "", "الاشتراكات"),
+    );
+    panels.subscriptions.appendChild(el("div", "", ""));
+    panels.subscriptions.lastChild.id = "tv-subscription-list";
+    panels.subscriptions.appendChild(
+      el(
+        "p",
+        "tv-offline",
+        "واجهة غير متصلة؛ لا يمكن إنشاء اشتراك أو تغييره.",
+      ),
+    );
+
+    panels.history.appendChild(
+      el("h3", "", "سجل المشاهدة"),
+    );
+    panels.history.appendChild(
+      el(
+        "p",
+        "tv-offline",
+        "لم تُحدد حقول tv_watch_history ضمن البنية المتاحة.",
+      ),
+    );
+
+    main.appendChild(root);
+    select("login");
+  }
+
+  function activeRows(rows, field) {
+    return rows
+      .filter(function (row) {
+        return row && row.active === true;
+      })
+      .sort(function (left, right) {
+        var a = left[field];
+        var b = right[field];
+        if (typeof a === "number" && typeof b === "number") return a - b;
+        return String(a || "").localeCompare(String(b || ""));
+      });
+  }
+
+  function nameOf(row) {
+    return row.name_ar || row.name_fr || "";
+  }
+
+  function hasVerifiedSession() {
+    if (typeof window.AndroidSupabase !== "object") return false;
+    try {
+      var status = JSON.parse(
+        window.AndroidSupabase.getStatus(),
+      );
+      return status.configured === true &&
+        status.authenticated === true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function renderLogo(channel) {
+    var placeholder = el("span", "tv-logo-placeholder", "📺");
+    if (!hasVerifiedSession()) return placeholder;
+    if (
+      typeof channel.logo_url !== "string" ||
+      !/^https:\/\//i.test(channel.logo_url)
+    ) {
+      return placeholder;
+    }
+
+    var logo = el("img", "tv-dynamic-logo", "");
+    logo.src = channel.logo_url;
+    logo.alt = nameOf(channel);
+    logo.addEventListener("error", function () {
+      if (logo.parentNode) logo.parentNode.removeChild(logo);
+    });
+    return logo;
+  }
+
+  function renderCatalog(data) {
+    if (
+      !data ||
+      !Array.isArray(data.categories) ||
+      !Array.isArray(data.channels) ||
+      !Array.isArray(data.plans)
+    ) {
+      throw new TypeError("بيانات القنوات والخطط غير صالحة.");
+    }
+
+    var channelsView = document.querySelector(".channels");
+    var plansView = document.querySelector(".plans");
+    if (!channelsView || !plansView) {
+      throw new Error("أقسام القنوات والخطط غير موجودة.");
+    }
+
+    var categories = activeRows(data.categories, "sort_order");
+    var channels = activeRows(data.channels, "sort_order");
+    var plans = activeRows(data.plans, "code");
+    var channelCards = [];
+
+    channels.forEach(function (channel) {
+      var card = el("article", "card", "");
+      var name = nameOf(channel) || "قناة";
+      card.appendChild(renderLogo(channel));
+      card.appendChild(el("h3", "", name));
+
+      for (var i = 0; i < categories.length; i++) {
+        if (categories[i].id === channel.category_id) {
+          card.appendChild(el("p", "", nameOf(categories[i])));
+          break;
+        }
+      }
+      if (channel.description_ar) {
+        card.appendChild(el("p", "", channel.description_ar));
+      }
+      if (channel.is_free) {
+        card.appendChild(el("p", "", "متاحة مجاناً"));
+      }
+      channelCards.push(card);
+    });
+
+    if (!channelCards.length) {
+      channelCards.push(el("p", "card", "لا توجد قنوات نشطة حالياً."));
+    }
+
+    var planCards = [];
+    plans.forEach(function (plan) {
+      var card = el("article", "card", "");
+      card.appendChild(
+        el("h3", "", plan.name_ar || plan.code || "خطة"),
+      );
+      var amount = Number(plan.monthly_price_dzd);
+      var price =
+        !isFinite(amount)
+          ? "السعر غير محدد"
+          : amount === 0
+            ? "مجانية"
+            : String(amount) + " دج / شهر";
+      card.appendChild(el("div", "price", price));
+
+      if (plan.features !== null && plan.features !== undefined) {
+        var features =
+          typeof plan.features === "string"
+            ? plan.features
+            : JSON.stringify(plan.features);
+        if (features) {
+          card.appendChild(
+            el("p", "tv-dynamic-features", features),
+          );
+        }
+      }
+      planCards.push(card);
+    });
+
+    if (!planCards.length) {
+      planCards.push(el("p", "card", "لا توجد خطط نشطة حالياً."));
+    }
+
+    clear(channelsView);
+    clear(plansView);
+    channelCards.forEach(function (card) {
+      channelsView.appendChild(card);
+    });
+    planCards.forEach(function (card) {
+      plansView.appendChild(card);
+    });
+  }
+
+  function renderAccount(data) {
+    if (!data || !Array.isArray(data.subscriptions)) {
+      throw new TypeError("بيانات الحساب غير صالحة.");
+    }
+    var profileName = document.getElementById("tv-profile-name");
+    var profilePhone = document.getElementById("tv-profile-phone");
+    var subscriptionList = document.getElementById("tv-subscription-list");
+    if (!profileName || !profilePhone || !subscriptionList) {
+      throw new Error("قسم الحساب غير مهيأ للعرض.");
+    }
+
+    var profile = data.profile || {};
+    profileName.textContent =
+      "الاسم الظاهر: " + (profile.display_name || "—");
+    profilePhone.textContent =
+      "رقم الهاتف: " + (profile.phone || "—");
+    clear(subscriptionList);
+
+    if (!data.subscriptions.length) {
+      subscriptionList.appendChild(
+        el("p", "tv-profile-row", "لا توجد اشتراكات لعرضها."),
+      );
+      return;
+    }
+    data.subscriptions.forEach(function (subscription) {
+      var row = el("div", "tv-profile-row", "");
+      row.appendChild(
+        el("strong", "", subscription.plan_code || "الخطة"),
+      );
+      row.appendChild(
+        el("p", "", "الحالة: " + (subscription.status || "—")),
+      );
+      row.appendChild(
+        el("p", "", "البداية: " + (subscription.starts_at || "—")),
+      );
+      row.appendChild(
+        el("p", "", "النهاية: " + (subscription.ends_at || "—")),
+      );
+      subscriptionList.appendChild(row);
+    });
+  }
+
+  function refreshSessionAndCatalog() {
+    if (typeof window.AndroidSupabase !== "object") return;
+
+    var authenticated = hasVerifiedSession();
+    if (!authenticated) return;
+
+    try {
+      var catalog = JSON.parse(
+        window.AndroidSupabase.getCatalog(),
+      );
+      if (catalog.ok) {
+        renderCatalog(catalog);
+      }
+    } catch (error) {
+      return;
+    }
+
+    try {
+      var account = JSON.parse(
+        window.AndroidSupabase.getAccount(),
+      );
+      if (account.ok) {
+        renderAccount(account);
+      }
+    } catch (error) {
+      // File/view remains available without account data.
+    }
+  }
+
+  addAccountSection(document.querySelector("main"));
+  window.NAKAA_TV_UI = {
+    renderCatalog: renderCatalog,
+    renderAccount: renderAccount,
+  };
+  refreshSessionAndCatalog();
+})();
