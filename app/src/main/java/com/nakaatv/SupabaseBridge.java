@@ -1,6 +1,7 @@
 package com.nakaatv;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.webkit.JavascriptInterface;
 
@@ -137,6 +138,21 @@ public class SupabaseBridge {
                  host.equals("youtube-nocookie.com") || host.endsWith(".youtube-nocookie.com") ||
                   host.equals("shahid.mbc.net") || host.endsWith(".shahid.mbc.net"));
             if (!official) return error("هذا المصدر ليس ضمن قائمة المواقع الرسمية المعتمدة.");
+            if (host.equals("bein.com") || host.endsWith(".bein.com") ||
+                host.equals("bein.net") || host.endsWith(".bein.net")) {
+                // beIN CONNECT uses protected playback; use its official Android app instead of
+                // embedding its website in a WebView that may only show the site shell.
+                Intent launch = context.getPackageManager().getLaunchIntentForPackage("ptv.bein.mena");
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(launch);
+                    return success("bein_official_app_opened");
+                }
+                Intent browser = new Intent(Intent.ACTION_VIEW, uri);
+                browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(browser);
+                return success("bein_official_web_fallback");
+            }
             if (!(context instanceof MainActivity)) return error("مشغل البث داخل التطبيق غير متاح.");
             final String safeUrl = uri.toString();
             ((MainActivity) context).openOfficialStream(safeUrl);
