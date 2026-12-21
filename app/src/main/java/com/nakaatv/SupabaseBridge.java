@@ -156,6 +156,156 @@ public class SupabaseBridge {
         }
     }
 
+    @JavascriptInterface
+    public String requestSubscription(String planCode) {
+        if (!isConfigured()) return error("إعداد الاتصال غير مكتمل.");
+        String userId = getPrefs().getString(USER_ID, "");
+        if (getAccessToken().length() == 0 || userId.length() == 0) {
+            return error("سجّل الدخول أولاً قبل طلب الاشتراك.");
+        }
+        if (planCode == null || !(planCode.equals("free") || planCode.equals("pro"))) {
+            return error("الخطة المطلوبة غير معروفة.");
+        }
+        try {
+            String encodedPlan = java.net.URLEncoder.encode(planCode, "UTF-8");
+            JSONArray planRows = requestRows(
+                "/rest/v1/tv_plans?select=code,monthly_price_dzd,active&code=eq."
+                    + encodedPlan + "&active=eq.true",
+                "GET", null
+            );
+            if (planRows.length() == 0) return error("هذه الخطة غير متاحة حالياً.");
+            int amount = planRows.getJSONObject(0).optInt("monthly_price_dzd", -1);
+            if (amount < 0) return error("سعر الخطة غير صالح.");
+
+            String userFilter = java.net.URLEncoder.encode(userId, "UTF-8");
+            JSONArray pending = requestRows(
+                "/rest/v1/tv_subscriptions?select=id,plan_code,status"
+                    + "&user_id=eq." + userFilter
+                    + "&plan_code=eq." + encodedPlan
+                    + "&status=eq.pending&limit=1",
+                "GET", null
+            );
+            String subscriptionId;
+            if (pending.length() > 0) {
+                subscriptionId = pending.getJSONObject(0).optString("id", "");
+            } else {
+                JSONObject body = new JSONObject();
+                body.put("user_id", userId);
+                body.put("plan_code", planCode);
+                body.put("status", "pending");
+                JSONArray created = requestRows("/rest/v1/tv_subscriptions", "POST", body);
+                if (created.length() == 0) return error("لم يتم إنشاء طلب الاشتراك.");
+                subscriptionId = created.getJSONObject(0).optString("id", "");
+            }
+            JSONObject result = new JSONObject();
+            result.put("ok", subscriptionId.length() > 0);
+            result.put("subscription_id", subscriptionId);
+            result.put("plan_code", planCode);
+            result.put("amount_dzd", amount);
+            result.put("state", "pending");
+            return result.toString();
+        } catch (Exception exception) {
+            return error(exception.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public String submitPayment(String subscriptionId, String method, String reference) {
+        if (!isConfigured()) return error("إعداد الاتصال غير مكتمل.");
+        String userId = getPrefs().getString(USER_ID, "");
+        if (getAccessToken().length() == 0 || userId.length() == 0) {
+            return error("سجّل الدخول أولاً.");
+        }
+        if (subscriptionId == null || subscriptionId.trim().length() == 0) {
+            return error("طلب الاشتراك غير صالح.");
+        }
+        if (method == null || !(
+            method.equals("baridimob") || method.equals("ccp")
+                || method.equals("cash") || method.equals("other")
+        )) {
+            return error("طريقة الدفع غير معتمدة.");
+        }
+        String cleanReference = reference == null ? "" : reference.trim();
+        if ((method.equals("baridimob") || method.equals("ccp")) && cleanReference.length() == 0) {
+            return error("أدخل رقم أو مرجع عملية الدفع.");
+        }
+        try {
+            String userFilter = java.net.URLEncoder.encode(userId, "UTF-8");
+            String subFilter = java.net.URLEncoder.encode(subscriptionId.trim(), "UTF-8");
+            JSONArray subscriptions = requestRows(
+                "/rest/v1/tv_subscriptions?select=id,plan_code,status"
+                    + "&id=eq." + subFilter
+                    + "&user_id=eq." + userFilter
+                    + "&status=eq.pending&limit=1",
+                "GET", null
+            );
+            if (subscriptions.length() == 0) {
+                return error("لم يتم العثور على طلب اشتراك معلّق لهذا الحساب.");
+            }
+            JSONArray existing = requestRows(
+                "/rest/v1/tv_payments?select=id,status"
+                    + "&subscription_id=eq." + subFilter
+                    + "&user_id=eq." + userFilter
+                    + "&status=eq.pending&limit=1",
+                "GET", null
+            );
+            if (existing.length() > 0) {
+                JSONObject result = new JSONObject();
+                result.put("ok", true);
+                result.put("state", "already_pending");
+                result.put("payment_id", existing.getJSONObject(0).optString("id", ""));
+                return result.toString();
+            }
+            String planCode = subscriptions.getJSONObject(0).optString("plan_code", "");
+            String encodedPlan = java.net.URLEncoder.encode(planCode, "UTF-8");
+            JSONArray plans = requestRows(
+                "/rest/v1/tv_plans?select=monthly_price_dzd&code=eq."
+                    + encodedPlan + "&active=eq.true",
+                "GET", null
+            );
+            if (plans.length() == 0) return error("تعذر التحقق من سعر الاشتراك.");
+            int amount = plans.getJSONObject(0).optInt("monthly_price_dzd", 0);
+            if (amount <= 0) return error("هذه الخطة لا تحتاج إلى دفع.");
+
+            JSONObject body = new JSONObject();
+            body.put("user_id", userId);
+            body.put("subscription_id", subscriptionId.trim());
+            body.put("amount_dzd", amount);
+            body.put("method", method);
+            body.put("reference", cleanReference.length() == 0 ? JSONObject.NULL : cleanReference);
+            body.put("status", "pending");
+            JSONArray created = requestRows("/rest/v1/tv_payments", "POST", body);
+            if (created.length() == 0) return error("لم يتم تسجيل طلب الدفع.");
+            JSONObject result = new JSONObject();
+            result.put("ok", true);
+            result.put("state", "pending");
+            result.put("payment_id", created.getJSONObject(0).optString("id", ""));
+            return result.toString();
+        } catch (Exception exception) {
+            return error(exception.getMessage());
+        }
+    }
+
+    private JSONArray requestRows(String path, String method, JSONObject body) throws Exception {
+        HttpURLConnection connection = openJsonConnection(path, method);
+        if (body != null) {
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Prefer", "return=representation");
+            writeBody(connection, body.toString());
+        } else {
+            connection.setDoOutput(false);
+        }
+        int status = connection.getResponseCode();
+        String response = readResponse(status >= 400
+            ? connection.getErrorStream()
+            : connection.getInputStream());
+        connection.disconnect();
+        if (status < 200 || status >= 300) {
+            throw new Exception("تعذر إتمام الطلب (HTTP " + status + "): " + response);
+        }
+        return new JSONArray(response);
+    }
+
     private boolean isConfigured() {
         return supabaseUrl.startsWith("https://") && publishableKey.length() > 0;
     }
