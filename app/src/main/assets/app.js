@@ -118,7 +118,9 @@
         box.firstChild.textContent =
           action === "تسجيل الدخول"
             ? "تم تسجيل الدخول بنجاح."
-            : "تم إرسال طلب إنشاء الحساب. تحقق من بريدك إذا طُلب ذلك.";
+            : (hasVerifiedSession()
+                ? "تم إنشاء الحساب وحفظ بياناتك بنجاح."
+                : "تم إنشاء الحساب. افتح بريدك لتأكيد التسجيل، ثم سجّل الدخول لعرض بياناتك.");
         refreshSessionAndCatalog();
       } catch (error) {
         box.firstChild.textContent = "تعذر قراءة استجابة المصادقة.";
@@ -219,8 +221,8 @@
     panels.profile.appendChild(
       el(
         "p",
-        "tv-offline",
-        "واجهة عرض غير متصلة؛ لا تُحمّل أو تعدّل بيانات tv_profiles.",
+        "tv-muted",
+        "بيانات الاسم ورقم الهاتف محفوظة في حسابك وتظهر هنا بعد تسجيل الدخول.",
       ),
     );
 
@@ -317,6 +319,8 @@
       addButton.disabled=false;
     });
     root.appendChild(form);
+    root.appendChild(el("h3", "", "الزبائن المسجلون"));
+    var customers=el("div","", ""); customers.id="tv-admin-customers"; root.appendChild(customers);
     root.appendChild(el("h3", "", "طلبات الاشتراك والمشتركون"));
     var subscriptions=el("div","", ""); subscriptions.id="tv-admin-subscriptions"; root.appendChild(subscriptions);
     root.appendChild(el("h3", "", "طلبات الدفع"));
@@ -362,10 +366,20 @@
 
   function renderAdmin(data) {
     if (!isAdminSession()) return;
+    var customerList=document.getElementById("tv-admin-customers");
     var subList=document.getElementById("tv-admin-subscriptions");
     var payList=document.getElementById("tv-admin-payments");
-    if(!subList || !payList) return;
-    clear(subList); clear(payList);
+    if(!subList || !payList || !customerList) return;
+    clear(customerList); clear(subList); clear(payList);
+    var customers=Array.isArray(data.customers)?data.customers:[];
+    if(!customers.length) customerList.appendChild(el("p","tv-profile-row","لا توجد حسابات زبائن مسجلة بعد."));
+    customers.forEach(function(customer){
+      var row=el("article","tv-profile-row","");
+      row.appendChild(el("strong","","الاسم: "+(customer.display_name||"الاسم غير مسجل")));
+      row.appendChild(el("p","","الهاتف: "+(customer.phone||"غير مسجل")));
+      row.appendChild(el("p","","معرّف الحساب: "+(customer.user_id||"—")));
+      customerList.appendChild(row);
+    });
     var subscriptions=Array.isArray(data.subscriptions)?data.subscriptions:[];
     if(!subscriptions.length) subList.appendChild(el("p","tv-profile-row","لا توجد اشتراكات."));
     subscriptions.forEach(function(sub){
