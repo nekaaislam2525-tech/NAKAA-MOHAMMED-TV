@@ -368,6 +368,27 @@
     var sources = Array.isArray(data.sources) ? data.sources.filter(function (source) {
       return source && source.active === true && typeof source.stream_url === "string" && /^https:\/\//i.test(source.stream_url);
     }) : [];
+    // Public official broadcaster pages remain available even if RLS hides the source table from anonymous visitors.
+    var officialFallbacks = [
+      { channelName: "الجزيرة الإنجليزية", source_name: "صفحة البث الرسمية", stream_url: "https://www.aljazeera.com/video/live/" },
+      { channelName: "يورونيوز", source_name: "صفحة البث الرسمية", stream_url: "https://www.euronews.com/live" },
+      { channelName: "NHK World Japan", source_name: "صفحة البث الرسمية", stream_url: "https://www3.nhk.or.jp/nhkworld/en/live_tv/" }
+    ];
+    officialFallbacks.forEach(function (fallback) {
+      var channel = channels.filter(function (item) {
+        return String(item.name_ar || "").toLowerCase() === fallback.channelName.toLowerCase();
+      })[0];
+      if (channel && !sources.some(function (source) { return source.channel_id === channel.id; })) {
+        sources.push({
+          id: "official-" + channel.id,
+          channel_id: channel.id,
+          source_name: fallback.source_name,
+          stream_url: fallback.stream_url,
+          quality: "web",
+          active: true
+        });
+      }
+    });
     var sourceByChannel = {};
     sources.forEach(function (source) {
       if (!sourceByChannel[source.channel_id]) sourceByChannel[source.channel_id] = [];
