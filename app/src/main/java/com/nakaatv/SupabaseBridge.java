@@ -126,7 +126,9 @@ public class SupabaseBridge {
             boolean official = "https".equalsIgnoreCase(uri.getScheme()) &&
                 (host.equals("aljazeera.com") || host.endsWith(".aljazeera.com") ||
                  host.equals("euronews.com") || host.endsWith(".euronews.com") ||
-                 host.equals("nhk.or.jp") || host.endsWith(".nhk.or.jp"));
+                 host.equals("nhk.or.jp") || host.endsWith(".nhk.or.jp") ||
+                 host.equals("bein.com") || host.endsWith(".bein.com") ||
+                 host.equals("entv.dz") || host.endsWith(".entv.dz"));
             if (!official) return error("هذا المصدر ليس ضمن قائمة المواقع الرسمية المعتمدة.");
             if (!(context instanceof MainActivity)) return error("مشغل البث داخل التطبيق غير متاح.");
             final String safeUrl = uri.toString();
