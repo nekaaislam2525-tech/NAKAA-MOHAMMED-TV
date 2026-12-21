@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private static final String LOCK_SALT = "pin_salt";
     private static final String LOCK_HASH = "pin_hash";
     private static final int PIN_ITERATIONS = 120000;
+    private File appDir;
     private static final String UPDATE_MANIFEST =
         "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json";
 
@@ -64,8 +65,9 @@ public class MainActivity extends Activity {
                 BuildConfig.SUPABASE_PUBLISHABLE_KEY),
             "AndroidSupabase"
         );
+        web.addJavascriptInterface(this, "AndroidApp");
         setContentView(web);
-        final File appDir = new File(getFilesDir(), "webapp");
+        appDir = new File(getFilesDir(), "webapp");
         try {
             if (!new File(appDir, "index.html").exists()) copyBundledAssets(appDir);
             loadLocalApp(appDir);
@@ -86,6 +88,113 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+
+
+    @android.webkit.JavascriptInterface
+    public void checkForUpdates() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    final boolean changed = checkAndApplyWebUpdate(appDir);
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (changed) {
+                                loadLocalApp(appDir);
+                                Toast.makeText(MainActivity.this, "تم تحديث محتوى التطبيق بنجاح", Toast.LENGTH_LONG).show();
+                            } else {
+                                Toast.makeText(MainActivity.this, "التطبيق محدّث بالفعل", Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    });
+                } catch (final Exception error) {
+                    Log.w("NakaTVUpdate", "Manual update failed", error);
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            Toast.makeText(MainActivity.this, "تعذر التحديث الآن. تحقق من الإنترنت وحاول لاحقاً.", Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    @android.webkit.JavascriptInterface
+    public void openDeveloperContact() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    android.content.Intent intent = new android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://github.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/issues"));
+                    startActivity(intent);
+                } catch (Exception error) {
+                    Toast.makeText(MainActivity.this, "تعذر فتح صفحة التواصل", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
+    @android.webkit.JavascriptInterface
+    public void openLockSettings() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("إعدادات حماية التطبيق")
+                    .setMessage("يمكنك فتح التطبيق برمز PIN أو بالبصمة/الوجه إذا كان جهازك يدعمهما. تغيير PIN يتطلب التحقق من الرمز الحالي. إعداد نقش مستقل للتطبيق يحتاج إلى تفعيله في تحديث لاحق.")
+                    .setPositiveButton("تغيير PIN", new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface dialog, int which) {
+                            showChangePinDialog();
+                        }
+                    })
+                    .setNegativeButton("إغلاق", null)
+                    .show();
+            }
+        });
+    }
+
+    private void showChangePinDialog() {
+        if (!hasLocalPin()) { showPinDialog(true); return; }
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setHint("أدخل PIN الحالي");
+        new AlertDialog.Builder(this)
+            .setTitle("التحقق من PIN الحالي")
+            .setView(input)
+            .setPositiveButton("متابعة", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface dialog, int which) {
+                    if (verifyLocalPin(input.getText().toString())) {
+                        showNewPinDialog();
+                    } else {
+                        Toast.makeText(MainActivity.this, "رمز PIN غير صحيح", Toast.LENGTH_LONG).show();
+                    }
+                }
+            })
+            .setNegativeButton("إلغاء", null)
+            .show();
+    }
+
+    private void showNewPinDialog() {
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setHint("رمز جديد من 6 إلى 12 رقماً");
+        new AlertDialog.Builder(this)
+            .setTitle("تغيير رمز PIN")
+            .setView(input)
+            .setPositiveButton("حفظ", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface dialog, int which) {
+                    final String pin = input.getText().toString();
+                    if (!pin.matches("[0-9]{6,12}")) {
+                        Toast.makeText(MainActivity.this, "استعمل من 6 إلى 12 رقماً", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    showPinConfirmation(pin);
+                }
+            })
+            .setNegativeButton("إلغاء", null)
+            .show();
+    }
 
     @Override protected void onResume() {
         super.onResume();
