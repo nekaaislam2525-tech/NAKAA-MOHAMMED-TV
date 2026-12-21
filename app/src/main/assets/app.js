@@ -870,7 +870,9 @@
           try {
             result = JSON.parse(window.AndroidSupabase.openStream(selectedSource.stream_url));
             status.textContent = result.ok
-              ? (isDirectMediaUrl(selectedSource.stream_url) ? "تم فتح مشغّل الفيديو." : "تم فتح مصدر القناة؛ يجري عرض مشغّل الفيديو وحده.")
+              ? (result.code === "bein_official_app_opened" ? "تم فتح تطبيق beIN CONNECT الرسمي. اختر القناة المجانية أو سجّل الدخول للاشتراك في القنوات الأخرى."
+                : result.code === "bein_official_web_fallback" ? "لم يُعثر على تطبيق beIN CONNECT؛ تم فتح الموقع الرسمي في المتصفح."
+                : isDirectMediaUrl(selectedSource.stream_url) ? "تم فتح مشغّل الفيديو." : "تم فتح مصدر القناة الرسمي.")
               : (result.error || "تعذر فتح المصدر الرسمي.");
           } catch (error) {
             status.textContent = "تعذر فتح المصدر الرسمي على هذا الجهاز حالياً.";
