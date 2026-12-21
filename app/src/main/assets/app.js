@@ -1031,13 +1031,25 @@
     var status=document.getElementById("tv-settings-status");
     if(!panel || !open) return;
     function showStatus(message){if(status)status.textContent=message||"";}
+    function setUpdateBusy(busy){
+      if(!update)return;
+      update.disabled=!!busy;
+      update.textContent=busy?"⏳ جارٍ فحص التحديث...":"⬇ تحديث التطبيق";
+      update.setAttribute("aria-busy",String(!!busy));
+    }
     open.addEventListener("click",function(){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"start"});});
     if(close)close.addEventListener("click",function(){panel.hidden=true;});
     var update=document.getElementById("tv-settings-update");
     if(update)update.addEventListener("click",function(){
-      showStatus("جارٍ البحث عن تحديثات التطبيق...");
-      if(window.AndroidApp && typeof window.AndroidApp.checkForUpdates==="function") window.AndroidApp.checkForUpdates();
-      else showStatus("التحديث متاح داخل نسخة Android فقط. أعد فتح التطبيق للتحقق.");
+      if(update.disabled)return;
+      setUpdateBusy(true);
+      showStatus("نتحقق من ملفات التحديث والاتصال بالخادم...");
+      if(window.AndroidApp && typeof window.AndroidApp.checkForUpdates==="function") {
+        window.AndroidApp.checkForUpdates();
+      } else {
+        setUpdateBusy(false);
+        showStatus("هذه العملية متاحة من نسخة Android المثبتة فقط.");
+      }
     });
     var contact=document.getElementById("tv-settings-contact");
     if(contact)contact.addEventListener("click",function(){
@@ -1082,6 +1094,22 @@
         message.textContent = "يتوفر تحديث جديد للتطبيق، الإصدار " + latest +
           ". الإصدار المثبت حالياً " + installed +
           ". افتح الإعدادات واضغط «تحديث التطبيق».";
+      } else {
+        message.textContent = "";
+      }
+    },
+    setUpdateStatus: function(message, success) {
+      var status = document.getElementById("tv-settings-status");
+      var button = document.getElementById("tv-settings-update");
+      if(status) status.textContent = message || "";
+      if(button) {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+        button.textContent = "⬇ تحديث التطبيق";
+      }
+      if(success) {
+        var notice=document.getElementById("tv-update-notice");
+        if(notice) notice.hidden=true;
       }
     },
     renderCatalog: renderCatalog,
