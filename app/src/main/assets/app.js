@@ -1075,5 +1075,6 @@
     renderAccount: renderAccount,
     showDeveloperPanel: function () { var panel=document.getElementById("tv-developer-panel"); if(panel){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"center"});} },
   };
+  if(window.AndroidApp && typeof window.AndroidApp.checkAppVersion==="function") window.AndroidApp.checkAppVersion();
   refreshSessionAndCatalog();
 })();
