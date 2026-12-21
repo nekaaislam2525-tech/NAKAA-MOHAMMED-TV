@@ -118,7 +118,8 @@ public class SupabaseBridge {
             payload.put("ok", true);
             payload.put("profile", getProfile(userId));
             payload.put("subscriptions", getSubscriptions(userId));
-            payload.put("historyAvailable", false);
+            payload.put("history", getWatchHistory(userId));
+            payload.put("historyAvailable", true);
             payload.put("authenticated", getAccessToken().length() > 0);
             return payload.toString();
         } catch (Exception exception) {
@@ -205,6 +206,25 @@ public class SupabaseBridge {
             userId
         );
         return rows.length() > 0 ? rows.getJSONObject(0) : new JSONObject();
+    }
+
+    private JSONArray getWatchHistory(String userId) throws Exception {
+        if (userId.length() == 0) return new JSONArray();
+        String path = "/rest/v1/tv_watch_history?select=id,watched_at,duration_seconds,channel:tv_channels(name_ar,name_fr)"
+            + "&user_id=eq."
+            + java.net.URLEncoder.encode(userId, "UTF-8")
+            + "&order=watched_at.desc&limit=50";
+        HttpURLConnection connection = openJsonConnection(path, "GET");
+        connection.setDoOutput(false);
+        int status = connection.getResponseCode();
+        String response = readResponse(status >= 400
+            ? connection.getErrorStream()
+            : connection.getInputStream());
+        connection.disconnect();
+        if (status < 200 || status >= 300) {
+            throw new Exception("تعذر تحميل سجل المشاهدة (HTTP " + status + ").");
+        }
+        return new JSONArray(response);
     }
 
     private JSONArray getSubscriptions(String userId) throws Exception {
