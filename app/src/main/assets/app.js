@@ -292,7 +292,19 @@
         else personalStatus.textContent = cleared.error || "تعذر حذف الرابط.";
       } catch (clearError) { personalStatus.textContent = "تعذر حذف الرابط المحفوظ."; }
     });
+    var personalSearch = document.createElement("input");
+    personalSearch.type = "search";
+    personalSearch.placeholder = "ابحث عن قناة بالاسم أو الفئة...";
+    personalSearch.setAttribute("aria-label", "البحث في قائمتي الخاصة");
+    personalSearch.className = "tv-search";
+    panels.sources.appendChild(personalSearch);
     var personalList = el("div", "", ""); panels.sources.appendChild(personalList);
+    personalSearch.addEventListener("input", function() {
+      var query = personalSearch.value.trim().toLocaleLowerCase();
+      Array.prototype.forEach.call(personalList.children, function(row) {
+        row.hidden = query.length > 0 && (row.textContent || "").toLocaleLowerCase().indexOf(query) < 0;
+      });
+    });
     personalForm.addEventListener("submit", function(event) {
       event.preventDefault();
       if (!hasVerifiedSession()) { personalStatus.textContent = "سجّل الدخول إلى حسابك أولاً."; return; }
@@ -306,7 +318,7 @@
           personalRestore.disabled = false;
           loaded.channels.forEach(function(channel) {
             var row = el("article", "card", ""); row.appendChild(el("strong", "", channel.name || "قناة"));
-            row.appendChild(el("p", "tv-muted", "الجودة: " + (channel.quality || "تلقائي")));
+            row.appendChild(el("p", "tv-muted", "الفئة: " + (channel.category || "عام") + " • الجودة: " + (channel.quality || "تلقائي")));
             var playPersonal = el("button", "tv-admin-button", "مشاهدة"); playPersonal.type = "button";
             playPersonal.addEventListener("click", function() {
               try { var opened = JSON.parse(window.AndroidSupabase.openStreams(JSON.stringify([channel.url]))); personalStatus.textContent = opened.ok ? "جارٍ فتح القناة في المشغّل الداخلي." : (opened.error || "تعذر تشغيل القناة."); }
@@ -338,6 +350,7 @@
           personalStatus.textContent = "تم تحميل " + xtream.count + " قناة. كلمة المرور لم تُحفظ في التطبيق.";
           xtream.channels.forEach(function(channel) {
             var row = el("article", "card", ""); row.appendChild(el("strong", "", channel.name || "قناة"));
+            row.appendChild(el("p", "tv-muted", "الفئة: " + (channel.category || "عام")));
             var playXtream = el("button", "tv-admin-button", "مشاهدة"); playXtream.type = "button";
             playXtream.addEventListener("click", function() { try { var opened = JSON.parse(window.AndroidSupabase.openStreams(JSON.stringify([channel.url]))); personalStatus.textContent = opened.ok ? "جارٍ فتح القناة في المشغّل الداخلي." : (opened.error || "تعذر تشغيل القناة."); } catch(e) { personalStatus.textContent = "تعذر تشغيل القناة."; } });
             row.appendChild(playXtream); personalList.appendChild(row);
