@@ -169,10 +169,29 @@ public class SupabaseBridge {
                 }
             }
             if (entries.length() == 0) return error("لم نعثر على قنوات بروابط HTTPS صالحة.");
+            String userId = getPrefs().getString(USER_ID, "");
+            if (userId.length() == 0) return error("سجّل الدخول قبل حفظ قائمتك الشخصية.");
+            getPrefs().edit().putString("personal_m3u_url_" + userId, uri.toString()).apply();
             JSONObject result = new JSONObject(); result.put("ok", true); result.put("channels", entries); result.put("count", entries.length()); return result.toString();
         } catch (Exception exception) { return error(exception.getMessage()); }
         finally { if (connection != null) connection.disconnect(); }
     }
+
+    @JavascriptInterface
+    public String getPersonalM3uUrl() {
+        String userId = getPrefs().getString(USER_ID, "");
+        if (userId.length() == 0) return "";
+        return getPrefs().getString("personal_m3u_url_" + userId, "");
+    }
+
+    @JavascriptInterface
+    public String clearPersonalM3uUrl() {
+        String userId = getPrefs().getString(USER_ID, "");
+        if (userId.length() == 0) return error("سجّل الدخول أولاً.");
+        getPrefs().edit().remove("personal_m3u_url_" + userId).apply();
+        return success("personal_list_cleared");
+    }
+
     @JavascriptInterface
     public String loadPersonalXtream(String server, String username, String password) {
         HttpURLConnection connection = null;
