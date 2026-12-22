@@ -666,7 +666,11 @@
         var button=nav.querySelector('[data-main-view="'+item[0]+'"]');
         if(button) button.setAttribute("aria-current",item[0]===name?"page":"false");
       });
-      if(name==="admin" && !isAdminSession()) show("home");
+      if(name==="admin" && !isAdminSession()) { show("home"); return; }
+      if(name==="account") {
+        openAccountTab(hasVerifiedSession() ? "profile" : "login");
+        if (hasVerifiedSession()) refreshSessionAndCatalog();
+      }
       window.scrollTo(0,0);
     }
     views.forEach(function(item) {
@@ -1139,8 +1143,25 @@
     var refresh = el("button", "tv-refresh-button", "↻ تحديث القنوات");
     refresh.type = "button";
     refresh.addEventListener("click", function () {
-      status.textContent = "جارٍ تحديث قائمة القنوات...";
-      refreshSessionAndCatalog();
+      if (refresh.disabled) return;
+      refresh.disabled = true;
+      refresh.textContent = "⏳ جارٍ تحديث القنوات...";
+      status.textContent = "جارٍ الاتصال بقاعدة البيانات وتحديث القنوات...";
+      try {
+        if (typeof window.AndroidSupabase !== "object" ||
+            typeof window.AndroidSupabase.getCatalog !== "function") {
+          throw new Error("خدمة القنوات غير متاحة في هذه النسخة.");
+        }
+        var updated = refreshSessionAndCatalog();
+        if (updated === false) throw new Error("تعذر جلب قائمة القنوات.");
+        status.textContent = "اكتمل تحديث القنوات.";
+      } catch (error) {
+        status.textContent = error && error.message
+          ? error.message : "تعذر تحديث القنوات. تحقق من الإنترنت وحاول مجدداً.";
+      } finally {
+        refresh.disabled = false;
+        refresh.textContent = "↻ تحديث القنوات";
+      }
     });
     tools.appendChild(refresh);
 
@@ -1358,8 +1379,10 @@
   }
 
   function refreshSessionAndCatalog() {
-    if (typeof window.AndroidSupabase !== "object") return;
+    if (typeof window.AndroidSupabase !== "object" ||
+        typeof window.AndroidSupabase.getCatalog !== "function") return false;
     updateAccountStatus();
+    var catalogLoaded = false;
 
     // Public catalog reads are protected by Supabase RLS.
     // Anonymous visitors receive active rows only; admins may receive drafts.
@@ -1369,6 +1392,13 @@
       );
       if (catalog.ok) {
         renderCatalog(catalog);
+        catalogLoaded = true;
+      } else {
+        var failedView = document.querySelector(".channels");
+        if (failedView) {
+          clear(failedView);
+          failedView.appendChild(el("p", "card", catalog.error || "تعذر تحميل القنوات من قاعدة البيانات."));
+        }
       }
     } catch (error) {
       var channelsView = document.querySelector(".channels");
@@ -1380,7 +1410,7 @@
       }
     }
 
-    if (!hasVerifiedSession()) return;
+    if (!hasVerifiedSession()) return catalogLoaded;
 
     try {
       var account = JSON.parse(window.AndroidSupabase.getAccount());
@@ -1397,6 +1427,7 @@
         if(adminSubs) adminSubs.textContent="تعذر تحميل لوحة الإدارة. تحقق من صلاحيات المسؤول.";
       }
     }
+    return catalogLoaded;
   }
 
 
