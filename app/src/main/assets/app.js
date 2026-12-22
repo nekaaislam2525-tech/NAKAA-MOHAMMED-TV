@@ -150,6 +150,7 @@
       ["profile", "الملف الشخصي"],
       ["subscriptions", "الاشتراكات"],
       ["history", "سجل المشاهدة"],
+      ["sources", "قائمتي الخاصة"],
     ];
     var panels = {};
 
@@ -247,6 +248,43 @@
     );
     panels.history.appendChild(el("div", "", ""));
     panels.history.lastChild.id = "tv-watch-history-list";
+
+    panels.sources.appendChild(el("h3", "", "قائمة IPTV الخاصة بي"));
+    panels.sources.appendChild(el("p", "tv-muted", "أدخل رابط M3U/M3U8 قانونياً تملكه أو اشتركت فيه. القائمة تُحمّل على هذا الهاتف فقط ولا تُنشر للزبائن الآخرين."));
+    var personalForm = el("form", "tv-form", "");
+    var personalLabel = el("label", "tv-field", "");
+    personalLabel.appendChild(el("span", "", "رابط قائمة M3U عبر HTTPS"));
+    var personalUrl = document.createElement("input"); personalUrl.type = "url"; personalUrl.placeholder = "https://example.com/my-playlist.m3u"; personalUrl.required = true;
+    personalLabel.appendChild(personalUrl); personalForm.appendChild(personalLabel);
+    var personalLoad = el("button", "tv-admin-button", "تحميل قائمتي"); personalLoad.type = "submit"; personalForm.appendChild(personalLoad);
+    panels.sources.appendChild(personalForm);
+    var personalStatus = el("p", "tv-offline", "القائمة الشخصية غير محمّلة."); panels.sources.appendChild(personalStatus);
+    var personalList = el("div", "", ""); panels.sources.appendChild(personalList);
+    personalForm.addEventListener("submit", function(event) {
+      event.preventDefault();
+      if (!hasVerifiedSession()) { personalStatus.textContent = "سجّل الدخول إلى حسابك أولاً."; return; }
+      if (typeof window.AndroidSupabase !== "object") { personalStatus.textContent = "مشغّل التطبيق غير متاح."; return; }
+      personalLoad.disabled = true; personalStatus.textContent = "جارٍ تحميل وفحص القائمة..."; clear(personalList);
+      try {
+        var loaded = JSON.parse(window.AndroidSupabase.loadPersonalM3u(personalUrl.value.trim()));
+        if (!loaded.ok) personalStatus.textContent = loaded.error || "تعذر تحميل القائمة.";
+        else {
+          personalStatus.textContent = "تم تحميل " + loaded.count + " قناة على هذا الهاتف. اختر قناة للمشاهدة.";
+          loaded.channels.forEach(function(channel) {
+            var row = el("article", "card", ""); row.appendChild(el("strong", "", channel.name || "قناة"));
+            row.appendChild(el("p", "tv-muted", "الجودة: " + (channel.quality || "تلقائي")));
+            var playPersonal = el("button", "tv-admin-button", "مشاهدة"); playPersonal.type = "button";
+            playPersonal.addEventListener("click", function() {
+              try { var opened = JSON.parse(window.AndroidSupabase.openStreams(JSON.stringify([channel.url]))); personalStatus.textContent = opened.ok ? "جارٍ فتح القناة في المشغّل الداخلي." : (opened.error || "تعذر تشغيل القناة."); }
+              catch(e) { personalStatus.textContent = "تعذر تشغيل القناة على هذا الجهاز."; }
+            });
+            row.appendChild(playPersonal); personalList.appendChild(row);
+          });
+        }
+      } catch(error) { personalStatus.textContent = "تعذر قراءة القائمة. تحقق من الرابط واتصال الإنترنت."; }
+      personalLoad.disabled = false;
+    });
+
     panels.profile.appendChild(el("button", "tv-logout", "تسجيل الخروج"));
     panels.profile.lastChild.type = "button";
     panels.profile.lastChild.addEventListener("click", function () {
