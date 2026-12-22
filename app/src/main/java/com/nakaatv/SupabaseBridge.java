@@ -371,6 +371,30 @@ public class SupabaseBridge {
     }
 
     @JavascriptInterface
+    public String openStreams(String streamsJson) {
+        if (streamsJson == null) return error("قائمة مصادر البث غير صالحة.");
+        try {
+            JSONArray input = new JSONArray(streamsJson);
+            java.util.ArrayList<String> urls = new java.util.ArrayList<>();
+            for (int i = 0; i < input.length() && urls.size() < 12; i++) {
+                String value = input.optString(i, "").trim();
+                android.net.Uri uri = android.net.Uri.parse(value);
+                String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
+                if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
+                    && path.matches("(?s).*\\.(m3u8|mpd|mp4|webm)$")) {
+                    if (!urls.contains(value)) urls.add(value);
+                }
+            }
+            if (urls.isEmpty()) return error("لا توجد روابط فيديو مباشرة صالحة.");
+            if (!(context instanceof MainActivity)) return error("مشغل الفيديو غير متاح.");
+            ((MainActivity) context).openDirectMediaList(urls);
+            return success("native_player_opened");
+        } catch (Exception exception) {
+            return error("تعذر تجهيز مصادر البث الاحتياطية.");
+        }
+    }
+
+    @JavascriptInterface
     public String openStream(String streamUrl) {
         if (streamUrl == null) return error("رابط البث غير صالح.");
         try {
