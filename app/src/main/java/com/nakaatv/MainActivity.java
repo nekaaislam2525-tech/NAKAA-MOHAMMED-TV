@@ -932,9 +932,22 @@ public class MainActivity extends Activity {
                     for (String mediaUrl : mediaUrls) {
                         android.net.Uri uri = android.net.Uri.parse(mediaUrl);
                         if (!"https".equalsIgnoreCase(uri.getScheme())) continue;
-                        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
-                        String mime = path.endsWith(".m3u8") ? MimeTypes.APPLICATION_M3U8
-                            : path.endsWith(".mpd") ? MimeTypes.APPLICATION_MPD : MimeTypes.VIDEO_MP4;
+                        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
+                        String hint = (uri.getQueryParameter("format") + " " +
+                            uri.getQueryParameter("type") + " " + uri.getQueryParameter("mime"))
+                            .toLowerCase(java.util.Locale.ROOT);
+                        String mime;
+                        if (path.endsWith(".m3u8") || hint.contains("m3u8") ||
+                            hint.contains("mpegurl") || hint.contains("hls")) {
+                            mime = MimeTypes.APPLICATION_M3U8;
+                        } else if (path.endsWith(".mpd") || hint.contains("dash") ||
+                            hint.contains("application/dash+xml")) {
+                            mime = MimeTypes.APPLICATION_MPD;
+                        } else if (path.endsWith(".webm") || hint.contains("webm")) {
+                            mime = MimeTypes.VIDEO_WEBM;
+                        } else {
+                            mime = MimeTypes.VIDEO_MP4;
+                        }
                         items.add(new MediaItem.Builder().setUri(uri).setMimeType(mime).build());
                     }
                     if (items.isEmpty()) {
