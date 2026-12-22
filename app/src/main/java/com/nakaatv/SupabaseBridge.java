@@ -581,26 +581,38 @@ public class SupabaseBridge {
                 }
 
                 String streamUrl = item.getString("url");
-                String encodedStream = java.net.URLEncoder.encode(streamUrl, "UTF-8");
-                JSONArray duplicate = requestRows(
-                    "/rest/v1/tv_channel_sources?select=id&channel_id=eq."
-                        + java.net.URLEncoder.encode(channelId, "UTF-8")
-                        + "&stream_url=eq." + encodedStream + "&limit=1",
+                String encodedChannel = java.net.URLEncoder.encode(channelId, "UTF-8");
+                String encodedSourceName = java.net.URLEncoder.encode("IPTV - M3U", "UTF-8");
+                JSONArray managedSources = requestRows(
+                    "/rest/v1/tv_channel_sources?select=id,stream_url&channel_id=eq."
+                        + encodedChannel + "&source_name=eq." + encodedSourceName + "&limit=1",
                     "GET", null
                 );
-                if (duplicate.length() > 0) {
-                    skipped++;
-                    continue;
-                }
                 JSONObject source = new JSONObject();
                 source.put("channel_id", channelId);
                 source.put("source_name", "IPTV - M3U");
                 source.put("stream_url", streamUrl);
                 source.put("quality", item.optString("quality", "auto"));
                 source.put("active", true);
-                JSONArray added = requestRows("/rest/v1/tv_channel_sources", "POST", source);
-                if (added.length() > 0) imported++;
-                else skipped++;
+                if (managedSources.length() > 0) {
+                    String sourceId = managedSources.getJSONObject(0).optString("id", "");
+                    String oldUrl = managedSources.getJSONObject(0).optString("stream_url", "");
+                    if (sourceId.length() > 0 && !streamUrl.equals(oldUrl)) {
+                        JSONArray updated = requestRows(
+                            "/rest/v1/tv_channel_sources?id=eq."
+                                + java.net.URLEncoder.encode(sourceId, "UTF-8"),
+                            "PATCH", source
+                        );
+                        if (updated.length() > 0) imported++;
+                        else skipped++;
+                    } else {
+                        skipped++;
+                    }
+                } else {
+                    JSONArray added = requestRows("/rest/v1/tv_channel_sources", "POST", source);
+                    if (added.length() > 0) imported++;
+                    else skipped++;
+                }
             }
 
             JSONObject result = new JSONObject();
