@@ -285,6 +285,35 @@
       personalLoad.disabled = false;
     });
 
+    var xtreamTitle = el("h3", "", "اشتراك Xtream الخاص بي"); panels.sources.appendChild(xtreamTitle);
+    panels.sources.appendChild(el("p", "tv-muted", "أدخل بيانات اشتراكك القانوني من مزوّد الخدمة. لا يحفظ التطبيق كلمة المرور؛ تُستخدم فقط لجلب القنوات في هذه الجلسة."));
+    var xtreamForm = el("form", "tv-form", "");
+    function xtreamField(labelText, type, placeholder) { var label = el("label", "tv-field", ""); label.appendChild(el("span", "", labelText)); var input = document.createElement("input"); input.type = type; input.placeholder = placeholder; input.required = true; label.appendChild(input); xtreamForm.appendChild(label); return input; }
+    var xtreamServer = xtreamField("رابط الخادم HTTPS", "url", "https://provider.example:8443");
+    var xtreamUser = xtreamField("اسم المستخدم", "text", "اسم المستخدم");
+    var xtreamPass = xtreamField("كلمة المرور", "password", "كلمة المرور");
+    var xtreamLoad = el("button", "tv-admin-button", "تحميل قنوات الاشتراك"); xtreamLoad.type = "submit"; xtreamForm.appendChild(xtreamLoad); panels.sources.appendChild(xtreamForm);
+    xtreamForm.addEventListener("submit", function(event) {
+      event.preventDefault();
+      if (!hasVerifiedSession()) { personalStatus.textContent = "سجّل الدخول إلى حسابك أولاً."; return; }
+      xtreamLoad.disabled = true; personalStatus.textContent = "جارٍ الاتصال بمزوّد الاشتراك..."; clear(personalList);
+      try {
+        var xtream = JSON.parse(window.AndroidSupabase.loadPersonalXtream(xtreamServer.value.trim(), xtreamUser.value.trim(), xtreamPass.value));
+        if (!xtream.ok) personalStatus.textContent = xtream.error || "تعذر تحميل اشتراك Xtream.";
+        else {
+          personalStatus.textContent = "تم تحميل " + xtream.count + " قناة. كلمة المرور لم تُحفظ في التطبيق.";
+          xtream.channels.forEach(function(channel) {
+            var row = el("article", "card", ""); row.appendChild(el("strong", "", channel.name || "قناة"));
+            var playXtream = el("button", "tv-admin-button", "مشاهدة"); playXtream.type = "button";
+            playXtream.addEventListener("click", function() { try { var opened = JSON.parse(window.AndroidSupabase.openStreams(JSON.stringify([channel.url]))); personalStatus.textContent = opened.ok ? "جارٍ فتح القناة في المشغّل الداخلي." : (opened.error || "تعذر تشغيل القناة."); } catch(e) { personalStatus.textContent = "تعذر تشغيل القناة."; } });
+            row.appendChild(playXtream); personalList.appendChild(row);
+          });
+          xtreamPass.value = "";
+        }
+      } catch(error) { personalStatus.textContent = "تعذر الاتصال بمزوّد الاشتراك."; }
+      xtreamLoad.disabled = false;
+    });
+
     panels.profile.appendChild(el("button", "tv-logout", "تسجيل الخروج"));
     panels.profile.lastChild.type = "button";
     panels.profile.lastChild.addEventListener("click", function () {
