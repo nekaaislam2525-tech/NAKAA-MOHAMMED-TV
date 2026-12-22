@@ -15,6 +15,12 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import android.util.Base64;
 
 public class SupabaseBridge {
     private static final String PREFS = "nakaatv_supabase";
@@ -285,37 +291,148 @@ public class SupabaseBridge {
         return success("personal_list_cleared");
     }
 
+    private static final String PERSONAL_CHANNELS_KEY = "personal_channels_encrypted_v1";
+    private static final String KEYSTORE_ALIAS = "nakaa_tv_personal_channels_key";
+
+    @JavascriptInterface
+    public String savePersonalChannels(String channelsJson) {
+        try {
+            if (channelsJson == null || channelsJson.length() > 1500000) return error("قائمة الروابط كبيرة جداً.");
+            JSONArray channels = new JSONArray(channelsJson);
+            JSONArray safe = new JSONArray();
+            for (int i = 0; i < channels.length() && safe.length() < 300; i++) {
+                JSONObject item = channels.optJSONObject(i);
+                if (item == null) continue;
+                String stream = item.optString("url", "");
+                android.net.Uri uri = android.net.Uri.parse(stream);
+                String scheme = uri.getScheme();
+                if (uri.getHost() == null || !("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme))) continue;
+                JSONObject row = new JSONObject();
+                row.put("name", item.optString("name", "قناة"));
+                row.put("category", item.optString("category", "عام"));
+                row.put("logo", item.optString("logo", ""));
+                row.put("quality", item.optString("quality", "auto"));
+                row.put("url", stream);
+                safe.put(row);
+            }
+            byte[] plain = safe.toString().getBytes(StandardCharsets.UTF_8);
+            KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+            keyStore.load(null);
+            SecretKey key;
+            if (keyStore.containsAlias(KEYSTORE_ALIAS)) {
+                key = (SecretKey) keyStore.getKey(KEYSTORE_ALIAS, null);
+            } else {
+                KeyGenerator generator = KeyGenerator.getInstance("AES", "AndroidKeyStore");
+                android.security.keystore.KeyGenParameterSpec spec =
+                    new android.security.keystore.KeyGenParameterSpec.Builder(KEYSTORE_ALIAS,
+                        android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                        .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setRandomizedEncryptionRequired(true).build();
+                generator.init(spec); key = generator.generateKey();
+            }
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, key);
+            byte[] encrypted = cipher.doFinal(plain);
+            byte[] iv = cipher.getIV();
+            byte[] packed = new byte[iv.length + encrypted.length];
+            System.arraycopy(iv, 0, packed, 0, iv.length);
+            System.arraycopy(encrypted, 0, packed, iv.length, encrypted.length);
+            getPrefs().edit().putString(PERSONAL_CHANNELS_KEY, Base64.encodeToString(packed, Base64.NO_WRAP)).apply();
+            return success("personal_channels_saved");
+        } catch (Exception exception) { return error("تعذر حفظ الروابط المشفّرة: " + exception.getMessage()); }
+    }
+
+    @JavascriptInterface
+    public String getPersonalChannels() {
+        try {
+            String packedText = getPrefs().getString(PERSONAL_CHANNELS_KEY, "");
+            if (packedText.length() == 0) {
+                JSONObject empty = new JSONObject(); empty.put("ok", true); empty.put("channels", new JSONArray()); return empty.toString();
+            }
+            byte[] packed = Base64.decode(packedText, Base64.DEFAULT);
+            if (packed.length < 29) return error("بيانات الروابط المحفوظة غير صالحة.");
+            byte[] iv = java.util.Arrays.copyOfRange(packed, 0, 12);
+            byte[] encrypted = java.util.Arrays.copyOfRange(packed, 12, packed.length);
+            KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore"); keyStore.load(null);
+            SecretKey key = (SecretKey) keyStore.getKey(KEYSTORE_ALIAS, null);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, iv));
+            JSONArray channels = new JSONArray(new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8));
+            JSONObject result = new JSONObject(); result.put("ok", true); result.put("channels", channels); return result.toString();
+        } catch (Exception exception) { return error("تعذر استعادة الروابط المحفوظة؛ أعد استيراد القائمة."); }
+    }
+
+    @JavascriptInterface
+    public String clearPersonalChannels() {
+        getPrefs().edit().remove(PERSONAL_CHANNELS_KEY).apply();
+        return success("personal_channels_cleared");
+    }
+
     @JavascriptInterface
     public String loadPersonalXtream(String server, String username, String password) {
         HttpURLConnection connection = null;
         try {
             String base = normalizeUrl(server);
             android.net.Uri baseUri = android.net.Uri.parse(base);
-            if (!"https".equalsIgnoreCase(baseUri.getScheme()) || baseUri.getHost() == null) return error("عنوان الخادم يجب أن يبدأ بـ HTTPS.");
-            if (username == null || username.trim().length() == 0 || password == null || password.length() == 0) return error("أدخل اسم المستخدم وكلمة المرور.");
-            String query = "/player_api.php?username=" + java.net.URLEncoder.encode(username, "UTF-8")
+            String scheme = baseUri.getScheme();
+            if (baseUri.getHost() == null || !("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme)))
+                return error("أدخل عنوان خادم صحيحاً يبدأ بـ HTTPS أو HTTP.");
+            if (username == null || username.trim().length() == 0 || password == null || password.length() == 0)
+                return error("أدخل اسم المستخدم وكلمة المرور.");
+            String query = "/player_api.php?username=" + java.net.URLEncoder.encode(username.trim(), "UTF-8")
                 + "&password=" + java.net.URLEncoder.encode(password, "UTF-8") + "&action=get_live_streams";
             connection = (HttpURLConnection) new URL(base + query).openConnection();
-            connection.setConnectTimeout(12000); connection.setReadTimeout(20000); connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("User-Agent", "NAKAA-MOHAMMED-TV-Android");
-            int code = connection.getResponseCode(); if (code != 200) return error("تعذر الاتصال بمزوّد Xtream (HTTP " + code + ").");
-            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) return error("تم رفض تحويل الاتصال إلى اتصال غير آمن.");
-            String response = readResponse(connection.getInputStream()); JSONArray raw = new JSONArray(response); JSONArray channels = new JSONArray();
-            String safeUser = android.net.Uri.encode(username); String safePass = android.net.Uri.encode(password);
+            connection.setConnectTimeout(15000); connection.setReadTimeout(30000); connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "VLC/3.0.20 LibVLC/3.0.20");
+            connection.setRequestProperty("Accept", "application/json, text/plain, */*");
+            int code = connection.getResponseCode();
+            if (code != 200) {
+                String detail = "";
+                try { InputStream err = connection.getErrorStream(); if (err != null) detail = readResponse(err); } catch (Exception ignored) {}
+                if (detail.length() > 160) detail = detail.substring(0,160);
+                return error("خادم Xtream ردّ برمز HTTP " + code + (detail.length() > 0 ? ": " + detail : ""));
+            }
+            if (!scheme.equalsIgnoreCase(connection.getURL().getProtocol()))
+                return error("رفض التطبيق تحويل الاتصال بين HTTP وHTTPS لحماية بيانات الاشتراك.");
+            String response = readResponse(connection.getInputStream()).trim();
+            if (response.length() == 0) return error("الخادم أعاد استجابة فارغة. تحقق من بيانات الاشتراك.");
+            JSONArray raw;
+            try { raw = new JSONArray(response); }
+            catch (Exception notArray) {
+                JSONObject object = new JSONObject(response);
+                String message = object.optString("message", object.optString("error", ""));
+                if (object.has("user_info") && object.optJSONObject("user_info") != null) {
+                    JSONObject info = object.optJSONObject("user_info");
+                    if (info.optInt("auth", 0) != 1) return error("رفض مزوّد Xtream بيانات الدخول أو أن الاشتراك منتهي.");
+                }
+                return error(message.length() > 0 ? "ردّ المزوّد: " + message : "ردّ المزوّد بصيغة غير متوقعة؛ تحقق من رابط الخادم وبيانات الدخول.");
+            }
+            JSONArray channels = new JSONArray();
+            String safeUser = android.net.Uri.encode(username.trim());
+            String safePass = android.net.Uri.encode(password);
             for (int i = 0; i < raw.length() && channels.length() < 300; i++) {
                 JSONObject item = raw.optJSONObject(i); if (item == null) continue;
-                String streamId = item.optString("stream_id", ""); if (!streamId.matches("[0-9]+")) continue;
+                String streamId = item.optString("stream_id", "");
+                if (!streamId.matches("[0-9]+")) continue;
                 String name = item.optString("name", "قناة");
-                JSONObject channel = new JSONObject(); channel.put("name", name.substring(0, Math.min(120, name.length())));
+                JSONObject channel = new JSONObject();
+                channel.put("name", name.substring(0, Math.min(120, name.length())));
                 channel.put("category", item.optString("category_name", "عام"));
                 channel.put("logo", item.optString("stream_icon", ""));
-                channel.put("url", base + "/live/" + safeUser + "/" + safePass + "/" + streamId + ".m3u8");
+                String ext = item.optString("container_extension", "m3u8").toLowerCase(java.util.Locale.ROOT);
+                if (!ext.matches("m3u8|ts|mp4")) ext = "m3u8";
+                channel.put("url", base + "/live/" + safeUser + "/" + safePass + "/" + streamId + "." + ext);
                 channel.put("quality", "auto"); channels.put(channel);
             }
-            if (channels.length() == 0) return error("لم يُرجع المزوّد أي قنوات مباشرة قابلة للعرض.");
-            JSONObject result = new JSONObject(); result.put("ok", true); result.put("channels", channels); result.put("count", channels.length()); return result.toString();
-        } catch (Exception exception) { return error(exception.getMessage()); }
-        finally { if (connection != null) connection.disconnect(); }
+            if (channels.length() == 0) return error("تم الاتصال بالخادم لكن لم يُرجع قنوات مباشرة. قد تكون بيانات الدخول أو صلاحية Live TV غير صحيحة.");
+            JSONObject result = new JSONObject(); result.put("ok", true); result.put("channels", channels);
+            result.put("count", channels.length()); result.put("format", "provider_container_extension");
+            return result.toString();
+        } catch (Exception exception) {
+            String message = exception.getMessage();
+            return error(message == null ? "تعذر الاتصال بمزوّد Xtream. تحقق من الإنترنت ورابط الخادم." : "خطأ Xtream: " + message);
+        } finally { if (connection != null) connection.disconnect(); }
     }
     @JavascriptInterface
     public String adminImportM3u(String playlistUrl, String defaultCategory) {
@@ -546,7 +663,7 @@ public class SupabaseBridge {
     }
 
     private boolean isDirectMediaUri(android.net.Uri uri) {
-        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) return false;
+        if (uri == null || uri.getHost() == null || !("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) return false;
         String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
         String hint = (uri.getQueryParameter("format") + " " +
             uri.getQueryParameter("type") + " " + uri.getQueryParameter("mime"))
