@@ -268,6 +268,8 @@
     personalLabel.appendChild(el("span", "", "رابط قائمة M3U عبر HTTPS"));
     var personalUrl = document.createElement("input"); personalUrl.type = "url"; personalUrl.placeholder = "https://example.com/my-playlist.m3u"; personalUrl.required = true;
     personalLabel.appendChild(personalUrl); personalForm.appendChild(personalLabel);
+    var personalFileLabel = el("label", "tv-field", "أو اختر ملف قائمة M3U / M3U8 من الهاتف");
+    var personalFile = document.createElement("input"); personalFile.type = "file"; personalFile.accept = ".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl"; personalFileLabel.appendChild(personalFile); personalForm.appendChild(personalFileLabel);
     var personalLoad = el("button", "tv-admin-button", "تحميل قائمتي"); personalLoad.type = "submit"; personalForm.appendChild(personalLoad);
     var personalRestore = el("button", "tv-admin-button", "إعادة تحميل آخر قائمة"); personalRestore.type = "button"; personalRestore.disabled = true; personalForm.appendChild(personalRestore);
     var personalClear = el("button", "tv-logout", "حذف رابط قائمتي المحفوظ"); personalClear.type = "button"; personalForm.appendChild(personalClear);
@@ -288,7 +290,7 @@
       if (typeof window.AndroidSupabase !== "object") return;
       try {
         var cleared = JSON.parse(window.AndroidSupabase.clearPersonalM3uUrl());
-        if (cleared.ok) { personalUrl.value = ""; personalRestore.disabled = true; personalStatus.textContent = "تم حذف رابط القائمة المحفوظ من هذا الحساب."; clear(personalList); }
+        if (cleared.ok) { personalUrl.value = ""; personalRestore.disabled = true; personalStatus.textContent = "تم حذف رابط القائمة المحفوظ من هذا الحساب."; clear(personalList); savePersonalChannels([]); refreshSessionAndCatalog(); }
         else personalStatus.textContent = cleared.error || "تعذر حذف الرابط.";
       } catch (clearError) { personalStatus.textContent = "تعذر حذف الرابط المحفوظ."; }
     });
@@ -317,6 +319,39 @@
       } catch (logoError) { /* Ignore invalid optional logos. */ }
     }
     var personalList = el("div", "", ""); panels.sources.appendChild(personalList);
+    function savePersonalChannels(channels) {
+      try { localStorage.setItem("nakaa_tv_personal_m3u_v1", JSON.stringify(channels || [])); } catch (e) {}
+    }
+    personalFile.addEventListener("change", function() {
+      var file = personalFile.files && personalFile.files[0]; if (!file) return;
+      if (!/\.(m3u|m3u8)$/i.test(file.name)) { personalStatus.textContent = "اختر ملفاً بامتداد M3U أو M3U8."; personalFile.value = ""; return; }
+      if (file.size > 2 * 1024 * 1024) { personalStatus.textContent = "حجم الملف أكبر من 2 ميغابايت."; personalFile.value = ""; return; }
+      var reader = new FileReader();
+      reader.onload = function() {
+        try {
+          var lines = String(reader.result || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+          var parsed = [], info = "";
+          lines.forEach(function(line) {
+            line = line.trim();
+            if (line.indexOf("#EXTINF") === 0) info = line;
+            else if (/^https:\/\//i.test(line) && info) {
+              var nameMatch = info.match(/,(.*)$/); var name = nameMatch ? nameMatch[1].trim() : "قناة";
+              var groupMatch = info.match(/group-title=["']([^"']*)["']/i);
+              var logoMatch = info.match(/tvg-logo=["']([^"']*)["']/i);
+              parsed.push({name:name || "قناة",category:groupMatch ? groupMatch[1] : "عام",logo:logoMatch ? logoMatch[1] : "",quality:"auto",url:line}); info = "";
+            } else if (line && line.charAt(0) !== "#") info = "";
+          });
+          if (!parsed.length) throw new Error("لم نعثر على قنوات بروابط HTTPS داخل الملف.");
+          if (parsed.length > 300) parsed = parsed.slice(0,300);
+          savePersonalChannels(parsed);
+          personalStatus.textContent = "تم استيراد " + parsed.length + " قناة من الملف وربطها بصفحة القنوات الرئيسية.";
+          personalList.textContent = "تم حفظ القائمة على هذا الهاتف. افتح صفحة «القنوات» لعرضها وتشغيلها.";
+          refreshSessionAndCatalog();
+        } catch (error) { personalStatus.textContent = error.message || "تعذر قراءة ملف القائمة."; }
+      };
+      reader.onerror = function() { personalStatus.textContent = "تعذر قراءة الملف من الهاتف."; };
+      reader.readAsText(file);
+    });
     personalSearch.addEventListener("input", function() {
       var query = personalSearch.value.trim().toLocaleLowerCase();
       Array.prototype.forEach.call(personalList.children, function(row) {
@@ -332,7 +367,9 @@
         var loaded = JSON.parse(window.AndroidSupabase.loadPersonalM3u(personalUrl.value.trim()));
         if (!loaded.ok) personalStatus.textContent = loaded.error || "تعذر تحميل القائمة.";
         else {
-          personalStatus.textContent = "تم تحميل " + loaded.count + " قناة على هذا الهاتف. حُفظ رابط القائمة لهذا الحساب لاستعادتها لاحقاً.";
+          savePersonalChannels(loaded.channels);
+          personalStatus.textContent = "تم تحميل " + loaded.count + " قناة وربطها بصفحة القنوات الرئيسية. حُفظ رابط القائمة لهذا الحساب لاستعادتها لاحقاً.";
+          refreshSessionAndCatalog();
           personalRestore.disabled = false;
           loaded.channels.forEach(function(channel) {
             var row = el("article", "card", ""); addPersonalChannelLogo(row, channel.logo); row.appendChild(el("strong", "", channel.name || "قناة"));
@@ -365,7 +402,9 @@
         var xtream = JSON.parse(window.AndroidSupabase.loadPersonalXtream(xtreamServer.value.trim(), xtreamUser.value.trim(), xtreamPass.value));
         if (!xtream.ok) personalStatus.textContent = xtream.error || "تعذر تحميل اشتراك Xtream.";
         else {
-          personalStatus.textContent = "تم تحميل " + xtream.count + " قناة. كلمة المرور لم تُحفظ في التطبيق.";
+          savePersonalChannels(xtream.channels);
+          personalStatus.textContent = "تم تحميل " + xtream.count + " قناة وربطها بصفحة القنوات الرئيسية. كلمة المرور لم تُحفظ في التطبيق.";
+          refreshSessionAndCatalog();
           xtream.channels.forEach(function(channel) {
             var row = el("article", "card", ""); addPersonalChannelLogo(row, channel.logo); row.appendChild(el("strong", "", channel.name || "قناة"));
             row.appendChild(el("p", "tv-muted", "الفئة: " + (channel.category || "عام")));
@@ -993,6 +1032,17 @@
     if (!channelsView || !plansView) throw new Error("أقسام القنوات والخطط غير موجودة.");
     var categories = activeRows(data.categories, "sort_order");
     var channels = activeRows(data.channels, "sort_order");
+    var personalChannels = [];
+    try { personalChannels = JSON.parse(localStorage.getItem("nakaa_tv_personal_m3u_v1") || "[]"); } catch (e) { personalChannels = []; }
+    if (!Array.isArray(personalChannels)) personalChannels = [];
+    personalChannels = personalChannels.filter(function(item) { return item && typeof item.url === "string" && /^https:\/\//i.test(item.url); }).slice(0,300);
+    personalChannels.forEach(function(item, index) {
+      var categoryName = String(item.category || "قائمتي الخاصة").slice(0,80);
+      var categoryId = "personal-m3u-" + categoryName.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g,"-");
+      if (!categories.some(function(c) { return c.id === categoryId; })) categories.push({id:categoryId,name_ar:categoryName,name_fr:categoryName,active:true,sort_order:9999});
+      var id = "personal-m3u-" + index;
+      channels.push({id:id,name_ar:String(item.name || "قناة").slice(0,120),name_fr:String(item.name || "قناة").slice(0,120),category_id:categoryId,description_ar:"من قائمة M3U الشخصية",logo_url:item.logo || "",is_free:true,active:true,sort_order:9999});
+    });
     var plans = activeRows(data.plans, "code");
     var sourcesRestricted = data.sourcesRestricted === true;
     var sources = Array.isArray(data.sources) ? data.sources.filter(function (source) {
@@ -1024,6 +1074,7 @@
       if (/480|sd/.test(q)) return 3;
       return 4;
     }
+    personalChannels.forEach(function(item,index) { sources.push({channel_id:"personal-m3u-"+index,stream_url:item.url,source_name:"قائمة M3U",quality:item.quality || "auto",active:true}); });
     sources.forEach(function (source) {
       // The native bridge independently checks the official-host allowlist.
       if (!sourceByChannel[source.channel_id]) sourceByChannel[source.channel_id] = [];
