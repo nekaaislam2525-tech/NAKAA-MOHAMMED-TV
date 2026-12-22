@@ -998,7 +998,13 @@
     function isDirectMediaUrl(value) {
       try {
         var parsed = new URL(value);
-        return parsed.protocol === "https:" && /\.(m3u8|mpd|mp4|webm)$/i.test(parsed.pathname);
+        if (parsed.protocol !== "https:") return false;
+        var path = parsed.pathname.toLowerCase();
+        var hint = ((parsed.searchParams.get("format") || "") + " " +
+          (parsed.searchParams.get("type") || "") + " " +
+          (parsed.searchParams.get("mime") || "")).toLowerCase();
+        return /\\.(m3u8|mpd|mp4|webm)$/i.test(path) ||
+          /m3u8|mpegurl|hls|dash|application\\/dash\\+xml|mp4|webm|video\\//i.test(hint);
       } catch (_) {
         return false;
       }
