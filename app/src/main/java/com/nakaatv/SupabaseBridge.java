@@ -119,6 +119,70 @@ public class SupabaseBridge {
     }
 
     @JavascriptInterface
+    public String adminImportM3u(String playlistUrl) {
+        if (!isAdmin()) return error("استيراد IPTV متاح للمسؤول فقط.");
+        HttpURLConnection connection = null;
+        try {
+            android.net.Uri uri = android.net.Uri.parse(playlistUrl == null ? "" : playlistUrl.trim());
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) return error("رابط القائمة يجب أن يكون HTTPS.");
+            connection = (HttpURLConnection) new URL(uri.toString()).openConnection();
+            connection.setConnectTimeout(12000); connection.setReadTimeout(20000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "NAKAA-MOHAMMED-TV-IPTV");
+            int code = connection.getResponseCode();
+            if (code != 200) return error("تعذر تحميل قائمة IPTV (HTTP " + code + ").");
+            BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8));
+            JSONArray entries = new JSONArray(); String line, channelName = ""; int bytes = 0;
+            while ((line = reader.readLine()) != null) {
+                bytes += line.length();
+                if (bytes > 2 * 1024 * 1024) throw new Exception("حجم قائمة IPTV أكبر من 2 ميغابايت.");
+                line = line.trim();
+                if (line.startsWith("#EXTINF")) {
+                    int comma = line.lastIndexOf(',');
+                    channelName = comma >= 0 ? line.substring(comma + 1).trim() : "قناة IPTV";
+                    if (channelName.length() == 0) channelName = "قناة IPTV";
+                } else if (line.startsWith("https://") && channelName.length() > 0) {
+                    JSONObject item = new JSONObject();
+                    item.put("name", channelName.substring(0, Math.min(120, channelName.length())));
+                    item.put("url", line); entries.put(item); channelName = "";
+                    if (entries.length() >= 300) break;
+                } else if (line.length() > 0 && !line.startsWith("#")) channelName = "";
+            }
+            reader.close();
+            if (entries.length() == 0) return error("لم نعثر على روابط بث HTTPS صالحة في القائمة.");
+            JSONArray categories = getRows("tv_categories", "id", "sort_order.asc");
+            if (categories.length() == 0) return error("أضف تصنيفاً واحداً على الأقل قبل الاستيراد.");
+            String categoryId = categories.getJSONObject(0).optString("id", "");
+            int imported = 0, skipped = 0;
+            for (int i = 0; i < entries.length(); i++) {
+                JSONObject item = entries.getJSONObject(i);
+                String name = item.getString("name");
+                JSONArray existing = requestRows("/rest/v1/tv_channels?select=id&name_ar=eq." + java.net.URLEncoder.encode(name, "UTF-8") + "&limit=1", "GET", null);
+                String channelId = existing.length() > 0 ? existing.getJSONObject(0).optString("id", "") : "";
+                if (channelId.length() == 0) {
+                    JSONObject channel = new JSONObject();
+                    channel.put("category_id", categoryId); channel.put("name_ar", name);
+                    channel.put("description_ar", "قناة مستوردة عبر IPTV"); channel.put("is_free", true);
+                    channel.put("active", true); channel.put("sort_order", 9999);
+                    JSONArray created = requestRows("/rest/v1/tv_channels", "POST", channel);
+                    if (created.length() > 0) channelId = created.getJSONObject(0).optString("id", "");
+                }
+                if (channelId.length() == 0) { skipped++; continue; }
+                JSONObject source = new JSONObject();
+                source.put("channel_id", channelId); source.put("source_name", "IPTV - M3U");
+                source.put("stream_url", item.getString("url")); source.put("active", true);
+                JSONArray added = requestRows("/rest/v1/tv_channel_sources", "POST", source);
+                if (added.length() > 0) imported++; else skipped++;
+            }
+            JSONObject result = new JSONObject();
+            result.put("ok", true); result.put("imported", imported); result.put("skipped", skipped);
+            return result.toString();
+        } catch (Exception exception) {
+            return error(exception.getMessage() == null ? "تعذر استيراد قائمة IPTV." : exception.getMessage());
+        } finally { if (connection != null) connection.disconnect(); }
+    }
+
+    @JavascriptInterface
     public String getPersonalAd() {
         if (!isConfigured()) return error("إعداد الاتصال غير مكتمل.");
         try {
