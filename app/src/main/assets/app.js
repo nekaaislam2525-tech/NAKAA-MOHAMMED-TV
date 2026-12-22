@@ -1926,7 +1926,7 @@
     function setUpdateBusy(busy){
       if(!update)return;
       update.disabled=!!busy;
-      update.textContent=busy?"⏳ جارٍ فحص التحديث...":"⬇ تحديث التطبيق";
+      update.textContent=busy?"⏳ جارٍ فحص التحديث...":"⬇ تحديث محتوى التطبيق";
       update.setAttribute("aria-busy",String(!!busy));
     }
     open.addEventListener("click",function(){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"start"});});
@@ -2019,7 +2019,7 @@
       if(button) {
         button.disabled = false;
         button.removeAttribute("aria-busy");
-        button.textContent = "⬇ تحديث التطبيق";
+        button.textContent = "⬇ تحديث محتوى التطبيق";
       }
       if(success) {
         var notice=document.getElementById("tv-update-notice");
