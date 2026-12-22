@@ -395,7 +395,7 @@ header{position:relative;padding-top:58px}
 .tv-match-summary article{display:flex;flex-direction:column;gap:5px;align-items:center;padding:12px 5px;border:1px solid #294c7b;border-radius:12px;background:#0b2344}
 .tv-match-summary strong{font-size:20px;color:#f4cc69}
 .tv-match-summary span{font-size:11px;color:#c8d5ea}
-.tv-match-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.tv-match-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
 .tv-match-tabs button{min-height:42px;border:1px solid #49658a;border-radius:10px;background:#102b53;color:#e5edf8;font:inherit}
 .tv-match-tabs button[aria-pressed="true"]{background:#d7ad4c;color:#071b3d;border-color:#f4cc69;font-weight:800}
 .tv-match-search-label{display:grid;gap:7px;margin:12px 0;color:#dce7f7;font-size:13px;font-weight:bold}
