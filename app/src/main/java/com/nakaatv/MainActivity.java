@@ -65,6 +65,8 @@ public class MainActivity extends Activity {
     private static final String LOCK_SESSION = "remember_unlocked_session";
     private static final int PIN_ITERATIONS = 120000;
     private File appDir;
+    private volatile boolean autoUpdateRunning = false;
+    private long lastAutoUpdateCheck = 0L;
     private static final String UPDATE_MANIFEST =
         "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json?v=1.2.6";
 
@@ -98,15 +100,26 @@ public class MainActivity extends Activity {
         } catch (Exception error) {
             Log.e("NakaTVUpdate", "Unable to prepare local app", error);
         }
+    }
+
+    private void checkForWebUpdatesAutomatically() {
+        final long now = System.currentTimeMillis();
+        if (autoUpdateRunning || (lastAutoUpdateCheck > 0L && now - lastAutoUpdateCheck < 6L * 60L * 60L * 1000L)) return;
+        autoUpdateRunning = true;
+        lastAutoUpdateCheck = now;
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    boolean changed = checkAndApplyWebUpdate(appDir);
+                    final boolean changed = checkAndApplyWebUpdate(appDir);
                     if (changed) runOnUiThread(new Runnable() {
-                        @Override public void run() { loadLocalApp(appDir); }
+                        @Override public void run() {
+                            if (web != null && !isFinishing()) loadLocalApp(appDir);
+                        }
                     });
                 } catch (Exception error) {
-                    Log.w("NakaTVUpdate", "Update unavailable; keeping installed app", error);
+                    Log.w("NakaTVUpdate", "Automatic update unavailable; keeping installed app", error);
+                } finally {
+                    autoUpdateRunning = false;
                 }
             }
         }).start();
@@ -150,6 +163,9 @@ public class MainActivity extends Activity {
             }
         }).start();
     }
+
+    @android.webkit.JavascriptInterface
+    public String getAppVersion() { return BuildConfig.VERSION_NAME; }
 
     @android.webkit.JavascriptInterface
     public void checkAppVersion() {
@@ -485,6 +501,7 @@ public class MainActivity extends Activity {
         appUnlocked = !lockPrefs.getBoolean("pin_enabled", true)
             || lockPrefs.getBoolean(LOCK_SESSION, false);
         if (!appUnlocked && !lockDialogVisible) showAppLock();
+        checkForWebUpdatesAutomatically();
     }
 
     @Override protected void onStop() {
