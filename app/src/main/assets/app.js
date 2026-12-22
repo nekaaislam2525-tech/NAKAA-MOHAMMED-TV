@@ -1584,15 +1584,287 @@
 
 
   function setupMatchCenter() {
-    var button = document.getElementById("tv-open-match-center");
-    if (!button) return;
-    button.addEventListener("click", function () {
-      if (window.AndroidApp && typeof window.AndroidApp.openMatchCenter === "function") {
-        window.AndroidApp.openMatchCenter();
-      } else {
-        window.open("https://www.livescores.com/football/", "_blank");
+    var root = document.getElementById("tv-matches-view");
+    var list = document.getElementById("tv-match-list");
+    var status = document.getElementById("tv-match-status");
+    var refresh = document.getElementById("tv-matches-refresh");
+    var search = document.getElementById("tv-match-search");
+    var details = document.getElementById("tv-match-details");
+    var detailsBody = document.getElementById("tv-match-details-body");
+    var activeFilter = "live";
+    var matches = [];
+    var busy = false;
+    var timer = null;
+    var endpoint = "https://sportscore.com/api/widget/matches/?sport=football&limit=50";
+
+    if (!root || !list) return;
+
+    function safeText(value) {
+      if (value === null || value === undefined || value === "") return "—";
+      if (typeof value === "object") return value.name || value.title || value.short_name || value.display_name || "—";
+      return String(value);
+    }
+    function teamName(value) {
+      if (typeof value === "string") return value;
+      if (!value || typeof value !== "object") return "فريق";
+      return safeText(value.name || value.team_name || value.short_name || value.title);
+    }
+    function scoreText(match) {
+      var score = match.score || match.result || {};
+      if (typeof score === "string") return score;
+      if (score && typeof score === "object") {
+        var value = score.live || score.current || score.final || score.full_time || score.display ||
+          (score.home !== undefined && score.away !== undefined ? score.home + " - " + score.away : "");
+        if (value && typeof value === "object") value = value.home + " - " + value.away;
+        if (value) return String(value).replace(":", " - ");
       }
+      if (match.home_score !== undefined || match.away_score !== undefined) {
+        return safeText(match.home_score) + " - " + safeText(match.away_score);
+      }
+      if (match.goals && typeof match.goals === "object") {
+        return safeText(match.goals.home) + " - " + safeText(match.goals.away);
+      }
+      return "—";
+    }
+    function matchStatus(match) {
+      var raw = String(match.status || match.state || match.status_short || match.status_long || "").toLowerCase();
+      if (/live|in.play|playing|1st half|2nd half|half.time|extra.time|penalt|inprogress|in_progress|ht|1h|2h/.test(raw)) return "live";
+      if (/finish|full.time|ft|ended|after.extra|aet|complete|completed/.test(raw)) return "finished";
+      if (/postpon|cancel|suspend|abandon/.test(raw)) return "other";
+      return "upcoming";
+    }
+    function statusLabel(match) {
+      var kind = matchStatus(match);
+      if (kind === "live") return safeText(match.status_detail || match.status_long || match.status || "مباشرة");
+      if (kind === "finished") return "انتهت";
+      if (kind === "other") return safeText(match.status || "مؤجلة");
+      return "لم تبدأ";
+    }
+    function kickoff(match) {
+      var raw = match.kickoff_utc || match.kickoff || match.date || match.start_time ||
+        (match.fixture && match.fixture.date) || match.match_date || "";
+      if (!raw) return "موعد غير متوفر";
+      var date = new Date(raw);
+      if (isNaN(date.getTime())) return String(raw);
+      return new Intl.DateTimeFormat("ar-DZ", {
+        timeZone: "Africa/Algiers", day: "2-digit", month: "short",
+        hour: "2-digit", minute: "2-digit"
+      }).format(date);
+    }
+    function leagueName(match) {
+      return safeText(match.league || match.competition || match.tournament || match.competition_name || "بطولة");
+    }
+    function isLive(match) { return matchStatus(match) === "live"; }
+    function isFinished(match) { return matchStatus(match) === "finished"; }
+
+    function renderMatches() {
+      clear(list);
+      var query = search ? search.value.trim().toLocaleLowerCase() : "";
+      var visible = matches.filter(function(match) {
+        var live = isLive(match), finished = isFinished(match);
+        if (activeFilter === "live" && !live) return false;
+        if (activeFilter === "finished" && !finished) return false;
+        var text = [teamName(match.home_team || match.home || match.homeTeam),
+          teamName(match.away_team || match.away || match.awayTeam), leagueName(match),
+          safeText(match.country)].join(" ").toLocaleLowerCase();
+        return !query || text.indexOf(query) >= 0;
+      });
+      var liveCount = matches.filter(isLive).length;
+      var liveNode = document.getElementById("tv-match-live-count");
+      var totalNode = document.getElementById("tv-match-total-count");
+      if (liveNode) liveNode.textContent = String(liveCount);
+      if (totalNode) totalNode.textContent = String(visible.length);
+      if (!visible.length) {
+        var empty = el("article", "tv-match-empty", activeFilter === "live"
+          ? "لا توجد مباريات مباشرة حالياً. ستظهر المباريات هنا تلقائياً عند انطلاقها."
+          : "لا توجد مباريات مطابقة لهذا الاختيار حالياً.");
+        list.appendChild(empty);
+        return;
+      }
+      visible.forEach(function(match) {
+        var card = el("article", "tv-match-card", "");
+        var top = el("div", "tv-match-card-top", "");
+        top.appendChild(el("span", "tv-match-league", leagueName(match)));
+        var kind = matchStatus(match);
+        top.appendChild(el("span", kind === "live" ? "tv-match-state tv-match-state-live" :
+          kind === "finished" ? "tv-match-state tv-match-state-finished" : "tv-match-state", statusLabel(match)));
+        card.appendChild(top);
+        var teams = el("div", "tv-match-teams", "");
+        var home = el("div", "tv-match-team", "");
+        var homeLogo = match.home_logo || match.home_team_logo || (match.home_team && match.home_team.logo);
+        if (typeof homeLogo === "string" && /^https:\/\//i.test(homeLogo)) {
+          var hi = document.createElement("img"); hi.src = homeLogo; hi.alt = ""; hi.loading = "lazy"; home.appendChild(hi);
+        }
+        home.appendChild(el("strong", "", teamName(match.home_team || match.home || match.homeTeam)));
+        var away = el("div", "tv-match-team", "");
+        var awayLogo = match.away_logo || match.away_team_logo || (match.away_team && match.away_team.logo);
+        if (typeof awayLogo === "string" && /^https:\/\//i.test(awayLogo)) {
+          var ai = document.createElement("img"); ai.src = awayLogo; ai.alt = ""; ai.loading = "lazy"; away.appendChild(ai);
+        }
+        away.appendChild(el("strong", "", teamName(match.away_team || match.away || match.awayTeam)));
+        var center = el("div", "tv-match-score", "");
+        center.appendChild(el("strong", "", scoreText(match)));
+        if (kind === "live") center.appendChild(el("small", "", safeText(
+          (match.score && (match.score.live_period || match.score.live_detail)) ||
+          match.elapsed || match.minute || match.clock || "مباشرة"
+        )));
+        else center.appendChild(el("small", "", kickoff(match)));
+        teams.appendChild(home); teams.appendChild(center); teams.appendChild(away);
+        card.appendChild(teams);
+        var footer = el("div", "tv-match-card-footer", "");
+        footer.appendChild(el("span", "", safeText(match.country || match.venue || match.stadium || "")));
+        var more = el("button", "tv-match-more", "تفاصيل المباراة");
+        more.type = "button";
+        more.addEventListener("click", function() { loadMatchDetails(match); });
+        footer.appendChild(more); card.appendChild(footer);
+        list.appendChild(card);
+      });
+    }
+
+    function extractMatches(payload) {
+      if (Array.isArray(payload)) return payload;
+      if (!payload || typeof payload !== "object") return [];
+      if (Array.isArray(payload.matches)) return payload.matches;
+      if (Array.isArray(payload.data)) return payload.data;
+      if (payload.data && Array.isArray(payload.data.matches)) return payload.data.matches;
+      if (payload.result && Array.isArray(payload.result.matches)) return payload.result.matches;
+      return [];
+    }
+    function setStatus(message) { if (status) status.textContent = message || ""; }
+
+    async function loadMatches(manual) {
+      if (busy) return;
+      busy = true;
+      if (refresh) { refresh.disabled = true; refresh.textContent = "⏳ جارٍ التحديث"; }
+      if (manual || !matches.length) setStatus("جارٍ جلب النتائج والمباريات...");
+      try {
+        var response = await fetch(endpoint + "&src=n-m-tv", { method: "GET", cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        var payload = await response.json();
+        var fresh = extractMatches(payload);
+        if (!fresh.length && payload && payload.ok === false) throw new Error(payload.error || "تعذر جلب البيانات");
+        matches = fresh;
+        try { localStorage.setItem("nm_tv_match_cache_v1", JSON.stringify({ savedAt: Date.now(), matches: matches })); } catch (cacheError) {}
+        renderMatches();
+        var now = new Date();
+        var stamp = new Intl.DateTimeFormat("ar-DZ", { timeZone: "Africa/Algiers", hour: "2-digit", minute: "2-digit" }).format(now);
+        var updated = document.getElementById("tv-match-updated");
+        if (updated) updated.textContent = stamp;
+        setStatus(matches.length ? "تم تحديث النتائج بنجاح. التحديث التلقائي يعمل كل دقيقة." :
+          "لا توجد بيانات مباريات متاحة حالياً من مزوّد النتائج.");
+      } catch (error) {
+        if (!matches.length) {
+          try {
+            var cached = JSON.parse(localStorage.getItem("nm_tv_match_cache_v1") || "{}");
+            if (Array.isArray(cached.matches)) matches = cached.matches;
+          } catch (cacheError) {}
+        }
+        renderMatches();
+        setStatus(matches.length
+          ? "تعذر الاتصال الآن؛ نعرض آخر نتائج محفوظة. سنحاول التحديث تلقائياً."
+          : "تعذر تحميل النتائج. تحقق من الإنترنت ثم اضغط «تحديث الآن».");
+      } finally {
+        busy = false;
+        if (refresh) { refresh.disabled = false; refresh.textContent = "⟳ تحديث الآن"; }
+      }
+    }
+
+    function appendDetailValue(parent, key, value, depth) {
+      if (depth > 2 || value === null || value === undefined || /odds|bet|forecast|prediction|model_pick/i.test(key)) return;
+      var labels = {
+        venue:"الملعب", stadium:"الملعب", referee:"الحكم", round:"الدور", stage:"المرحلة",
+        status:"الحالة", minute:"الدقيقة", elapsed:"الدقيقة", attendance:"الحضور",
+        date:"التاريخ", kickoff:"موعد البداية", home_team:"الفريق الأول", away_team:"الفريق الثاني",
+        events:"أحداث المباراة", lineups:"التشكيلة", statistics:"الإحصائيات", stats:"الإحصائيات",
+        score:"النتيجة", goals:"الأهداف", cards:"البطاقات", substitutions:"التبديلات"
+      };
+      var label = labels[key] || key.replace(/_/g, " ");
+      if (Array.isArray(value)) {
+        if (!value.length) return;
+        var group = el("section", "tv-match-detail-group", "");
+        group.appendChild(el("h4", "", label));
+        value.slice(0, 30).forEach(function(item) {
+          if (item && typeof item === "object") {
+            var line = el("p", "", "");
+            var bits = [];
+            ["minute","time","player","player_name","team","team_name","type","detail","name","event","description","result"].forEach(function(k) {
+              if (item[k] !== undefined && item[k] !== null) bits.push(safeText(item[k]));
+            });
+            line.textContent = bits.join(" · ") || JSON.stringify(item).slice(0, 220);
+            group.appendChild(line);
+          } else group.appendChild(el("p", "", safeText(item)));
+        });
+        parent.appendChild(group);
+      } else if (typeof value === "object") {
+        var nested = el("section", "tv-match-detail-group", "");
+        nested.appendChild(el("h4", "", label));
+        Object.keys(value).forEach(function(k) { appendDetailValue(nested, k, value[k], depth + 1); });
+        if (nested.children.length > 1) parent.appendChild(nested);
+      } else {
+        var row = el("p", "tv-match-detail-row", "");
+        row.textContent = label + ": " + safeText(value);
+        parent.appendChild(row);
+      }
+    }
+
+    async function loadMatchDetails(match) {
+      if (!details || !detailsBody) return;
+      details.hidden = false;
+      details.scrollIntoView({ behavior: "smooth", block: "start" });
+      clear(detailsBody);
+      detailsBody.appendChild(el("p", "tv-muted", "جارٍ تحميل تفاصيل المباراة..."));
+      var title = teamName(match.home_team || match.home || match.homeTeam) + " × " +
+        teamName(match.away_team || match.away || match.awayTeam);
+      var titleNode = document.getElementById("tv-match-details-title");
+      if (titleNode) titleNode.textContent = title;
+      var id = match.id || match.match_id || match.fixture_id || match.slug;
+      if (!id) { clear(detailsBody); detailsBody.appendChild(el("p", "", "لا يتوفر معرّف لتفاصيل هذه المباراة.")); return; }
+      try {
+        var response = await fetch("https://sportscore.com/api/widget/match/?sport=football&id=" +
+          encodeURIComponent(String(id)) + "&src=n-m-tv", { method: "GET", cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        var payload = await response.json();
+        var data = payload.match || payload.data || payload;
+        clear(detailsBody);
+        appendDetailValue(detailsBody, "league", data.league || data.competition || leagueName(match), 0);
+        appendDetailValue(detailsBody, "venue", data.venue || data.stadium || match.venue, 0);
+        appendDetailValue(detailsBody, "status", data.status || match.status, 0);
+        appendDetailValue(detailsBody, "score", data.score || match.score || scoreText(match), 0);
+        ["events","lineups","statistics","stats","referee","round","stage","attendance","goals","cards","substitutions"].forEach(function(key) {
+          if (data[key] !== undefined) appendDetailValue(detailsBody, key, data[key], 0);
+        });
+        if (detailsBody.children.length === 0) detailsBody.appendChild(el("p", "", "لا تتوفر تفاصيل إضافية لهذه المباراة حالياً."));
+      } catch (error) {
+        clear(detailsBody);
+        appendDetailValue(detailsBody, "league", leagueName(match), 0);
+        appendDetailValue(detailsBody, "status", statusLabel(match), 0);
+        appendDetailValue(detailsBody, "score", scoreText(match), 0);
+        detailsBody.appendChild(el("p", "tv-muted", "تعذر تحميل الأحداث والتشكيلات الآن. يمكنك إعادة المحاولة بعد تحديث النتائج."));
+      }
+    }
+
+    Array.prototype.forEach.call(root.querySelectorAll("[data-match-filter]"), function(button) {
+      button.addEventListener("click", function() {
+        activeFilter = button.getAttribute("data-match-filter") || "live";
+        Array.prototype.forEach.call(root.querySelectorAll("[data-match-filter]"), function(item) {
+          item.setAttribute("aria-pressed", String(item === button));
+        });
+        renderMatches();
+      });
     });
+    if (search) search.addEventListener("input", renderMatches);
+    if (refresh) refresh.addEventListener("click", function() { loadMatches(true); });
+    var closeDetails = document.getElementById("tv-match-details-close");
+    if (closeDetails) closeDetails.addEventListener("click", function() { details.hidden = true; });
+    window.NAKAA_TV_MATCHES = { refresh: function() { loadMatches(false); } };
+    try {
+      var cached = JSON.parse(localStorage.getItem("nm_tv_match_cache_v1") || "{}");
+      if (Array.isArray(cached.matches)) { matches = cached.matches; renderMatches(); setStatus("نعرض آخر نتائج محفوظة، جارٍ التحقق من التحديث..."); }
+    } catch (cacheError) {}
+    loadMatches(false);
+    timer = window.setInterval(function() {
+      if (!document.hidden) loadMatches(false);
+    }, 60000);
   }
 
   function setupApplicationSettings() {
