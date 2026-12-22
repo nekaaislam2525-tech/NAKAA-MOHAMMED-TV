@@ -1004,7 +1004,9 @@
           (parsed.searchParams.get("type") || "") + " " +
           (parsed.searchParams.get("mime") || "")).toLowerCase();
         return /\\.(m3u8|mpd|mp4|webm)$/i.test(path) ||
-          /m3u8|mpegurl|hls|dash|application\\/dash\\+xml|mp4|webm|video\\//i.test(hint);
+          hint.includes("m3u8") || hint.includes("mpegurl") || hint.includes("hls") ||
+          hint.includes("dash") || hint.includes("mp4") || hint.includes("webm") ||
+          hint.includes("video/");
       } catch (_) {
         return false;
       }
