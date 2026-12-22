@@ -3,7 +3,7 @@
     <queries>
         <package android:name="ptv.bein.mena" />
     </queries>
-    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="NAKAA MOHAMMED TV" android:icon="@drawable/ic_launcher" android:usesCleartextTraffic="false">
+    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="NAKAA MOHAMMED TV" android:icon="@drawable/ic_launcher" android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
