@@ -2004,9 +2004,9 @@
       if (!notice || !message) return;
       notice.hidden = !available;
       if (available) {
-        message.textContent = "يتوفر تحديث جديد للتطبيق، الإصدار " + latest +
-          ". الإصدار المثبت حالياً " + installed +
-          ". افتح الإعدادات واضغط «تحديث التطبيق».";
+        message.textContent = "يتوفر تحديث جديد لمحتوى التطبيق، الإصدار " + latest +
+          ". إصدار التطبيق المثبت " + installed +
+          ". افتح الإعدادات واضغط «تحديث محتوى التطبيق».";
       } else {
         message.textContent = "";
       }
