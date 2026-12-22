@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
     private static final int PIN_ITERATIONS = 120000;
     private File appDir;
     private static final String UPDATE_MANIFEST =
-        "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json?v=1.2.5";
+        "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json?v=1.2.6";
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
