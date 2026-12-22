@@ -404,7 +404,7 @@
       }
       xtreamLoad.disabled = true; xtreamLoad.textContent = "جارٍ الاتصال..."; personalStatus.textContent = "جارٍ الاتصال بمزوّد الاشتراك..."; clear(personalList);
       try {
-        var server = xtreamServer.value.trim().replace(/\\/player_api\\.php\\/?$/i, "").replace(/\\/$/, "");
+        var server = xtreamServer.value.trim().replace(/\/player_api\.php\/?$/i, "").replace(/\/$/, "");
         var xtream = JSON.parse(window.AndroidSupabase.loadPersonalXtream(server, xtreamUser.value.trim(), xtreamPass.value));
         if (!xtream.ok) personalStatus.textContent = xtream.error || "تعذر تحميل اشتراك Xtream.";
         else if (!Array.isArray(xtream.channels) || !xtream.channels.length) personalStatus.textContent = "اتصل الخادم لكن لم يُرجع قنوات مباشرة.";
