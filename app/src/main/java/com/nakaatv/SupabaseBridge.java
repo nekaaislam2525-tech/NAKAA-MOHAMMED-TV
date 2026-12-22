@@ -163,6 +163,9 @@ public class SupabaseBridge {
                     else if (line.startsWith("https://") && channelName.length() > 0) {
                         android.net.Uri stream = android.net.Uri.parse(line); if (stream.getHost() == null) { channelName = ""; extInfo = ""; continue; }
                         JSONObject item = new JSONObject(); item.put("name", channelName.substring(0, Math.min(120, channelName.length())));
+                        String category = m3uAttribute(extInfo, "group-title");
+                        item.put("category", category.length() == 0 ? "عام" : category.substring(0, Math.min(80, category.length())));
+                        item.put("logo", m3uAttribute(extInfo, "tvg-logo"));
                         item.put("quality", normalizeM3uQuality(extInfo)); item.put("url", line); entries.put(item); channelName = ""; extInfo = "";
                         if (entries.length() >= 300) break;
                     } else if (line.length() > 0 && !line.startsWith("#")) { channelName = ""; extInfo = ""; }
@@ -214,6 +217,7 @@ public class SupabaseBridge {
                 String streamId = item.optString("stream_id", ""); if (!streamId.matches("[0-9]+")) continue;
                 String name = item.optString("name", "قناة");
                 JSONObject channel = new JSONObject(); channel.put("name", name.substring(0, Math.min(120, name.length())));
+                channel.put("category", item.optString("category_name", "عام"));
                 channel.put("logo", item.optString("stream_icon", ""));
                 channel.put("url", base + "/live/" + safeUser + "/" + safePass + "/" + streamId + ".m3u8");
                 channel.put("quality", "auto"); channels.put(channel);
