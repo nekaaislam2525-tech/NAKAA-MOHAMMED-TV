@@ -143,7 +143,7 @@ public class SupabaseBridge {
     }
 
     @JavascriptInterface
-    public String adminImportM3u(String playlistUrl) {
+    public String adminImportM3u(String playlistUrl, String defaultCategory) {
         if (!isAdmin()) return error("استيراد IPTV متاح للمسؤول فقط.");
         HttpURLConnection connection = null;
         try {
@@ -184,7 +184,7 @@ public class SupabaseBridge {
                         JSONObject item = new JSONObject();
                         item.put("name", channelName.substring(0, Math.min(120, channelName.length())));
                         String group = m3uAttribute(extInfo, "group-title");
-                        if (group.length() == 0) group = "عام";
+                        if (group.length() == 0) group = (defaultCategory == null || defaultCategory.trim().length() == 0) ? "عام" : defaultCategory.trim();
                         item.put("category", group.substring(0, Math.min(80, group.length())));
                         String logo = m3uAttribute(extInfo, "tvg-logo");
                         if (logo.startsWith("https://") && android.net.Uri.parse(logo).getHost() != null) {
