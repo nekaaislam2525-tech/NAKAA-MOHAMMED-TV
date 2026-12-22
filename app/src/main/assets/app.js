@@ -2061,6 +2061,7 @@
   setupSmartAssistant(document.querySelector("main"));
   setupMainNavigation(document.querySelector("main"));
   window.NAKAA_TV_UI = {
+    setAppVersion: function (version) { var badge=document.getElementById("tv-app-version"); if(badge) badge.textContent="الإصدار "+(version||"غير معروف"); },
     setUpdateNotice: function (available, latest, installed) {
       var notice = document.getElementById("tv-update-notice");
       var message = document.getElementById("tv-update-notice-text");
@@ -2093,6 +2094,7 @@
     renderAccount: renderAccount,
     showDeveloperPanel: function () { var panel=document.getElementById("tv-developer-panel"); if(panel){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"center"});} },
   };
+  if(window.AndroidApp && typeof window.AndroidApp.getAppVersion==="function") { try { window.NAKAA_TV_UI.setAppVersion(window.AndroidApp.getAppVersion()); } catch(versionError) {} }
   if(window.AndroidApp && typeof window.AndroidApp.checkAppVersion==="function") window.AndroidApp.checkAppVersion();
   refreshSessionAndCatalog();
 })();
