@@ -119,6 +119,60 @@ public class SupabaseBridge {
     }
 
     @JavascriptInterface
+    public String getPersonalAd() {
+        if (!isConfigured()) return error("إعداد الاتصال غير مكتمل.");
+        try {
+            JSONArray rows = requestRows(
+                "/rest/v1/tv_personal_ads?select=id,title,body,image_url,target_url,active,updated_at&id=eq.main&limit=1",
+                "GET", null
+            );
+            JSONObject result = new JSONObject();
+            result.put("ok", true);
+            result.put("ad", rows.length() > 0 ? rows.getJSONObject(0) : JSONObject.NULL);
+            return result.toString();
+        } catch (Exception exception) {
+            return error(exception.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public String adminSavePersonalAd(String title, String body, String imageUrl, String targetUrl, boolean active) {
+        if (!isAdmin()) return error("إدارة الإعلان متاحة للمسؤول فقط.");
+        try {
+            String safeImage = validateAdUrl(imageUrl);
+            String safeTarget = validateAdUrl(targetUrl);
+            JSONObject payload = new JSONObject();
+            payload.put("title", title == null ? "" : title.trim());
+            payload.put("body", body == null ? "" : body.trim());
+            payload.put("image_url", safeImage.length() == 0 ? JSONObject.NULL : safeImage);
+            payload.put("target_url", safeTarget.length() == 0 ? JSONObject.NULL : safeTarget);
+            payload.put("active", active);
+            payload.put("updated_at", utcNow());
+            JSONArray rows = requestRows(
+                "/rest/v1/tv_personal_ads?id=eq.main",
+                "PATCH", payload
+            );
+            if (rows.length() == 0) return error("لم يتم حفظ الإعلان. تحقق من صلاحيات المسؤول.");
+            JSONObject result = new JSONObject();
+            result.put("ok", true);
+            result.put("ad", rows.getJSONObject(0));
+            return result.toString();
+        } catch (Exception exception) {
+            return error(exception.getMessage());
+        }
+    }
+
+    private String validateAdUrl(String value) throws Exception {
+        String clean = value == null ? "" : value.trim();
+        if (clean.length() == 0) return "";
+        android.net.Uri uri = android.net.Uri.parse(clean);
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+            throw new Exception("يجب أن يبدأ رابط الإعلان بـ HTTPS.");
+        }
+        return clean;
+    }
+
+    @JavascriptInterface
     public String openStream(String streamUrl) {
         if (streamUrl == null) return error("رابط البث غير صالح.");
         try {
