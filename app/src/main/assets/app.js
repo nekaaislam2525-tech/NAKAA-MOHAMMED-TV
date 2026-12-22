@@ -872,10 +872,24 @@
       }
     }
     var sourceByChannel = {};
+    function qualityRank(source) {
+      var q = String(source.quality || "").toLowerCase().replace(/\\s+/g, "");
+      if (/4k|2160|uhd/.test(q)) return 0;
+      if (/1080|fullhd|fhd/.test(q)) return 1;
+      if (/720|hd/.test(q)) return 2;
+      if (/480|sd/.test(q)) return 3;
+      return 4;
+    }
     sources.forEach(function (source) {
       // The native bridge independently checks the official-host allowlist.
       if (!sourceByChannel[source.channel_id]) sourceByChannel[source.channel_id] = [];
       sourceByChannel[source.channel_id].push(source);
+    });
+    Object.keys(sourceByChannel).forEach(function (channelId) {
+      sourceByChannel[channelId].sort(function (left, right) {
+        var rank = qualityRank(left) - qualityRank(right);
+        return rank !== 0 ? rank : String(left.source_name || "").localeCompare(String(right.source_name || ""));
+      });
     });
     function playButtonLabel(source) {
       if (!source) return "لا يوجد مصدر رسمي متاح";
@@ -1077,9 +1091,16 @@
           if (!selectedSource) return;
           var result;
           try {
-            result = JSON.parse(window.AndroidSupabase.openStream(selectedSource.stream_url));
+            if (isDirectMediaUrl(selectedSource.stream_url)) {
+              var backupUrls = playableSources.filter(function (item) {
+                return isDirectMediaUrl(item.stream_url);
+              }).map(function (item) { return item.stream_url; });
+              result = JSON.parse(window.AndroidSupabase.openStreams(JSON.stringify(backupUrls)));
+            } else {
+              result = JSON.parse(window.AndroidSupabase.openStream(selectedSource.stream_url));
+            }
             status.textContent = result.ok
-              ? (result.state === "native_player_opened" ? "تم تشغيل البث داخل مشغّل الفيديو." : result.state === "bein_official_app_opened" ? "تم فتح تطبيق beIN CONNECT الرسمي. اختر القناة المجانية أو سجّل الدخول للاشتراك في القنوات الأخرى."
+              ? (result.state === "native_player_opened" ? "بدأ تشغيل البث؛ إذا تعطل المصدر سينتقل المشغّل تلقائياً إلى المصدر الاحتياطي التالي." : result.state === "bein_official_app_opened" ? "تم فتح تطبيق beIN CONNECT الرسمي. اختر القناة المجانية أو سجّل الدخول للاشتراك في القنوات الأخرى."
                 : result.state === "bein_official_web_fallback" ? "لم يُعثر على تطبيق beIN CONNECT؛ تم فتح الموقع الرسمي في المتصفح."
                 : isDirectMediaUrl(selectedSource.stream_url) ? "تم فتح مشغّل الفيديو." : "تم فتح مصدر القناة الرسمي.")
               : (result.error || "تعذر فتح المصدر الرسمي.");
