@@ -873,7 +873,7 @@
     }
     var sourceByChannel = {};
     function qualityRank(source) {
-      var q = String(source.quality || "").toLowerCase().replace(/\\s+/g, "");
+      var q = String(source.quality || "").toLowerCase().replace(/\s+/g, "");
       if (/4k|2160|uhd/.test(q)) return 0;
       if (/1080|fullhd|fhd/.test(q)) return 1;
       if (/720|hd/.test(q)) return 2;
