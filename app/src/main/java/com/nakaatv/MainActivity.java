@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
     private static final int PIN_ITERATIONS = 120000;
     private File appDir;
     private static final String UPDATE_MANIFEST =
-        "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json?v=1.1.7";
+        "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json?v=1.2.0";
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -745,7 +745,7 @@ public class MainActivity extends Activity {
             byte[] data = downloadVerifiedAsset(item);
             String actual = gitBlobSha1(data);
             if (!actual.equalsIgnoreCase(item.getString("gitBlobSha1"))) {
-                throw new Exception("Update integrity check failed: " + allowed[i]);
+                throw new Exception("Update integrity check failed: " + allowed[i] + " (expected " + item.getString("gitBlobSha1") + ", received " + actual + ")");
             }
             File current = new File(dir, allowed[i]);
             if (!current.exists() || !actual.equalsIgnoreCase(gitBlobSha1(readFile(current)))) changed = true;
@@ -785,13 +785,14 @@ public class MainActivity extends Activity {
 
     private byte[] download(String address) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setUseCaches(false);
         connection.setConnectTimeout(12000);
         connection.setReadTimeout(20000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("User-Agent", "NAKAA-MOHAMMED-TV-Android");
         connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0");
         connection.setRequestProperty("Pragma", "no-cache");
-        connection.setRequestProperty("Accept", "application/vnd.github+json");
+        connection.setRequestProperty("Accept", address.startsWith("https://api.github.com/") ? "application/vnd.github+json" : "*/*");
         try {
             int code = connection.getResponseCode();
             if (code != 200) throw new Exception("Update server HTTP " + code);
