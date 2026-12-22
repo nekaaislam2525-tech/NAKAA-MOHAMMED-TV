@@ -338,7 +338,7 @@
       try {
         if (window.AndroidSupabase && typeof window.AndroidSupabase.getPersonalChannels === "function") {
           var restored = JSON.parse(window.AndroidSupabase.getPersonalChannels());
-          if (restored.ok && Array.isArray(restored.channels)) {
+          if (restored.ok && Array.isArray(restored.channels) && restored.channels.length) {
             try { localStorage.setItem("nakaa_tv_personal_m3u_v1", JSON.stringify(restored.channels)); } catch (e) {}
             return restored.channels;
           }
