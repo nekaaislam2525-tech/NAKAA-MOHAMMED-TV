@@ -174,6 +174,37 @@ public class SupabaseBridge {
         finally { if (connection != null) connection.disconnect(); }
     }
     @JavascriptInterface
+    public String loadPersonalXtream(String server, String username, String password) {
+        HttpURLConnection connection = null;
+        try {
+            String base = normalizeUrl(server);
+            android.net.Uri baseUri = android.net.Uri.parse(base);
+            if (!"https".equalsIgnoreCase(baseUri.getScheme()) || baseUri.getHost() == null) return error("عنوان الخادم يجب أن يبدأ بـ HTTPS.");
+            if (username == null || username.trim().length() == 0 || password == null || password.length() == 0) return error("أدخل اسم المستخدم وكلمة المرور.");
+            String query = "/player_api.php?username=" + java.net.URLEncoder.encode(username, "UTF-8")
+                + "&password=" + java.net.URLEncoder.encode(password, "UTF-8") + "&action=get_live_streams";
+            connection = (HttpURLConnection) new URL(base + query).openConnection();
+            connection.setConnectTimeout(12000); connection.setReadTimeout(20000); connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "NAKAA-MOHAMMED-TV-Android");
+            int code = connection.getResponseCode(); if (code != 200) return error("تعذر الاتصال بمزوّد Xtream (HTTP " + code + ").");
+            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) return error("تم رفض تحويل الاتصال إلى اتصال غير آمن.");
+            String response = readResponse(connection.getInputStream()); JSONArray raw = new JSONArray(response); JSONArray channels = new JSONArray();
+            String safeUser = android.net.Uri.encode(username); String safePass = android.net.Uri.encode(password);
+            for (int i = 0; i < raw.length() && channels.length() < 300; i++) {
+                JSONObject item = raw.optJSONObject(i); if (item == null) continue;
+                String streamId = item.optString("stream_id", ""); if (!streamId.matches("[0-9]+")) continue;
+                String name = item.optString("name", "قناة");
+                JSONObject channel = new JSONObject(); channel.put("name", name.substring(0, Math.min(120, name.length())));
+                channel.put("logo", item.optString("stream_icon", ""));
+                channel.put("url", base + "/live/" + safeUser + "/" + safePass + "/" + streamId + ".m3u8");
+                channel.put("quality", "auto"); channels.put(channel);
+            }
+            if (channels.length() == 0) return error("لم يُرجع المزوّد أي قنوات مباشرة قابلة للعرض.");
+            JSONObject result = new JSONObject(); result.put("ok", true); result.put("channels", channels); result.put("count", channels.length()); return result.toString();
+        } catch (Exception exception) { return error(exception.getMessage()); }
+        finally { if (connection != null) connection.disconnect(); }
+    }
+    @JavascriptInterface
     public String adminImportM3u(String playlistUrl, String defaultCategory) {
         if (!isAdmin()) return error("استيراد IPTV متاح للمسؤول فقط.");
         HttpURLConnection connection = null;
