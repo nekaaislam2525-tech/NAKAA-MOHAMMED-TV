@@ -611,12 +611,26 @@
       if (ad.active && (ad.title || ad.body || ad.image_url)) {
         slot.appendChild(el("span", "tv-ad-label", "إعلان"));
         if (ad.image_url) {
-          var img = document.createElement("img");
-          img.className = "tv-ad-image";
-          img.src = ad.image_url;
-          img.alt = ad.title || "صورة الإعلان";
-          img.loading = "lazy";
-          slot.appendChild(img);
+          var mediaUrl = String(ad.image_url);
+          var cleanMediaUrl = mediaUrl.split("?")[0].split("#")[0].toLowerCase();
+          var isVideo = /\\.(mp4|webm|ogv|m3u8)$/.test(cleanMediaUrl);
+          if (isVideo) {
+            var video = document.createElement("video");
+            video.className = "tv-ad-video";
+            video.src = mediaUrl;
+            video.controls = true;
+            video.playsInline = true;
+            video.preload = "metadata";
+            video.setAttribute("aria-label", ad.title || "فيديو الإعلان");
+            slot.appendChild(video);
+          } else {
+            var img = document.createElement("img");
+            img.className = "tv-ad-image";
+            img.src = mediaUrl;
+            img.alt = ad.title || "صورة الإعلان";
+            img.loading = "lazy";
+            slot.appendChild(img);
+          }
         }
         if (ad.title) slot.appendChild(el("h3", "tv-ad-title", ad.title));
         if (ad.body) slot.appendChild(el("p", "tv-ad-body", ad.body));
@@ -636,7 +650,7 @@
     var panel = el("section", "tv-ad-admin", "");
     panel.id = "tv-ad-admin";
     panel.appendChild(el("h3", "", "إدارة إعلاني الخاص"));
-    panel.appendChild(el("p", "tv-muted", "الإعلان يُحفظ في قاعدة البيانات ويظهر لجميع المشاهدين عند تفعيله."));
+    panel.appendChild(el("p", "tv-muted", "أضف صورة أو فيديو برابط مباشر HTTPS. يدعم JPG وPNG وWebP وGIF وMP4 وWebM؛ ثم فعّل الإعلان ليظهر للمشاهدين."));
     var form = el("form", "tv-ad-form", "");
     function field(labelText, name, type, placeholder) {
       var label = el("label", "tv-field", "");
@@ -651,7 +665,7 @@
     }
     var title = field("عنوان الإعلان", "title", "text", "عرض خاص");
     var body = field("نص الإعلان", "body", "text", "اكتب وصفاً قصيراً");
-    var image = field("رابط صورة الإعلان (اختياري)", "image", "url", "https://...");
+    var image = field("رابط صورة أو فيديو الإعلان (اختياري)", "image", "url", "رابط HTTPS مباشر لصورة أو MP4/WebM");
     var url = field("رابط عند الضغط (اختياري)", "link", "url", "https://...");
     var toggle = el("label", "tv-ad-toggle", "");
     var active = document.createElement("input");
