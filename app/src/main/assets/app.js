@@ -333,44 +333,43 @@
     var home = document.getElementById("tv-home-view");
     var admin = document.getElementById("tv-admin-view");
     if (!home || !admin || document.getElementById("tv-personal-ad")) return;
-    var key = "nakaa_tv_personal_ad_v1";
-    function readAd() {
-      try { return JSON.parse(localStorage.getItem(key) || "null") || {}; }
-      catch (error) { return {}; }
-    }
+    var currentAd = {};
     var slot = el("section", "tv-personal-ad", "");
     slot.id = "tv-personal-ad";
     home.insertBefore(slot, home.firstChild);
+
     function render() {
-      var ad = readAd();
+      var ad = currentAd || {};
       clear(slot);
-      slot.appendChild(el("span", "tv-ad-label", "إعلان"));
-      if (ad.active && (ad.title || ad.body || ad.image)) {
-        if (ad.image) {
+      if (ad.active && (ad.title || ad.body || ad.image_url)) {
+        slot.appendChild(el("span", "tv-ad-label", "إعلان"));
+        if (ad.image_url) {
           var img = document.createElement("img");
           img.className = "tv-ad-image";
-          img.src = ad.image;
+          img.src = ad.image_url;
           img.alt = ad.title || "صورة الإعلان";
           img.loading = "lazy";
           slot.appendChild(img);
         }
         if (ad.title) slot.appendChild(el("h3", "tv-ad-title", ad.title));
         if (ad.body) slot.appendChild(el("p", "tv-ad-body", ad.body));
-        if (ad.link) {
+        if (ad.target_url) {
           var link = el("a", "tv-ad-link", "عرض التفاصيل");
-          link.href = ad.link;
+          link.href = ad.target_url;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
           slot.appendChild(link);
         }
       } else {
-        slot.appendChild(el("p", "tv-ad-empty", "مساحة صغيرة لإعلانك الخاص."));
+        slot.appendChild(el("span", "tv-ad-label", "مساحة إعلانية"));
+        slot.appendChild(el("p", "tv-ad-empty", "تابع إعلاناتنا وعروضنا هنا."));
       }
     }
+
     var panel = el("section", "tv-ad-admin", "");
     panel.id = "tv-ad-admin";
     panel.appendChild(el("h3", "", "إدارة إعلاني الخاص"));
-    panel.appendChild(el("p", "tv-muted", "اكتب إعلانك وتحكم في ظهوره أعلى الصفحة الرئيسية."));
+    panel.appendChild(el("p", "tv-muted", "الإعلان يُحفظ في قاعدة البيانات ويظهر لجميع المشاهدين عند تفعيله."));
     var form = el("form", "tv-ad-form", "");
     function field(labelText, name, type, placeholder) {
       var label = el("label", "tv-field", "");
@@ -393,7 +392,7 @@
     toggle.appendChild(active);
     toggle.appendChild(el("span", "", "إظهار الإعلان للمشاهدين"));
     form.appendChild(toggle);
-    var status = el("p", "tv-ad-status", "");
+    var status = el("p", "tv-ad-status", "جارٍ تحميل الإعلان...");
     form.appendChild(status);
     var actions = el("div", "tv-ad-actions", "");
     var save = el("button", "tv-admin-button", "حفظ الإعلان");
@@ -403,35 +402,69 @@
     actions.appendChild(save);
     actions.appendChild(hide);
     form.appendChild(actions);
+
+    function saveToDatabase(show) {
+      if (!isAdminSession() || typeof window.AndroidSupabase !== "object") {
+        status.textContent = "الدخول بحساب المسؤول مطلوب.";
+        return;
+      }
+      save.disabled = true;
+      hide.disabled = true;
+      status.textContent = "جارٍ حفظ الإعلان في قاعدة البيانات...";
+      try {
+        var response = JSON.parse(window.AndroidSupabase.adminSavePersonalAd(
+          title.value.trim(), body.value.trim(), image.value.trim(), url.value.trim(), show
+        ));
+        if (!response.ok) {
+          status.textContent = response.error || "تعذر حفظ الإعلان.";
+        } else {
+          currentAd = response.ad || {};
+          active.checked = currentAd.active === true;
+          status.textContent = show ? "تم حفظ الإعلان ونشره للمشاهدين." : "تم حفظ الإعلان وإخفاؤه عن المشاهدين.";
+          render();
+        }
+      } catch (error) {
+        status.textContent = "تعذر الاتصال بقاعدة البيانات.";
+      }
+      save.disabled = false;
+      hide.disabled = false;
+    }
+
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      if (!isAdminSession()) { status.textContent = "الدخول بحساب المسؤول مطلوب."; return; }
-      var ad = {title:title.value.trim(), body:body.value.trim(), image:image.value.trim(), link:url.value.trim(), active:active.checked};
-      try {
-        if ((ad.image && new URL(ad.image).protocol !== "https:") || (ad.link && new URL(ad.link).protocol !== "https:")) throw new Error("url");
-        localStorage.setItem(key, JSON.stringify(ad));
-        status.textContent = "تم حفظ الإعلان على هذا الجهاز.";
-        render();
-      } catch (error) { status.textContent = "يرجى استخدام روابط HTTPS صحيحة."; }
+      saveToDatabase(active.checked);
     });
     hide.addEventListener("click", function () {
-      if (!isAdminSession()) { status.textContent = "الدخول بحساب المسؤول مطلوب."; return; }
-      var ad = readAd();
-      ad.active = false;
-      localStorage.setItem(key, JSON.stringify(ad));
       active.checked = false;
-      status.textContent = "تم إخفاء الإعلان.";
-      render();
+      saveToDatabase(false);
     });
     panel.appendChild(form);
     admin.appendChild(panel);
-    var saved = readAd();
-    title.value = saved.title || "";
-    body.value = saved.body || "";
-    image.value = saved.image || "";
-    url.value = saved.link || "";
-    active.checked = saved.active === true;
-    render();
+
+    try {
+      if (typeof window.AndroidSupabase !== "object") {
+        status.textContent = "اتصال قاعدة البيانات غير متاح.";
+        render();
+        return;
+      }
+      var response = JSON.parse(window.AndroidSupabase.getPersonalAd());
+      if (!response.ok) {
+        status.textContent = response.error || "تعذر تحميل الإعلان.";
+        render();
+        return;
+      }
+      currentAd = response.ad || {};
+      title.value = currentAd.title || "";
+      body.value = currentAd.body || "";
+      image.value = currentAd.image_url || "";
+      url.value = currentAd.target_url || "";
+      active.checked = currentAd.active === true;
+      status.textContent = isAdminSession() ? "الإعلان متصل بقاعدة البيانات." : "";
+      render();
+    } catch (error) {
+      status.textContent = "تعذر تحميل الإعلان من قاعدة البيانات.";
+      render();
+    }
   }
 
   function setupMainNavigation(main) {
