@@ -1735,26 +1735,70 @@
     }
     function setStatus(message) { if (status) status.textContent = message || ""; }
 
+    function algeriaDateKey() {
+      var parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Algiers", year: "numeric", month: "2-digit", day: "2-digit"
+      }).formatToParts(new Date());
+      var values = {};
+      parts.forEach(function(part) { values[part.type] = part.value; });
+      return values.year + "-" + values.month + "-" + values.day;
+    }
+
+    function mergeMatchLists(lists) {
+      var result = [];
+      var seen = {};
+      lists.forEach(function(items) {
+        items.forEach(function(match) {
+          var id = match.id || match.match_id || match.fixture_id || match.slug;
+          var home = teamName(match.home_team || match.home || match.homeTeam);
+          var away = teamName(match.away_team || match.away || match.awayTeam);
+          var date = match.kickoff_utc || match.kickoff || match.date || match.start_time || "";
+          var key = String(id || (home + "|" + away + "|" + date));
+          if (!seen[key]) { seen[key] = true; result.push(match); }
+        });
+      });
+      result.sort(function(a, b) {
+        var rank = function(m) {
+          var kind = matchStatus(m);
+          return kind === "live" ? 0 : kind === "upcoming" ? 1 : kind === "finished" ? 2 : 3;
+        };
+        return rank(a) - rank(b);
+      });
+      return result;
+    }
+
     async function loadMatches(manual) {
       if (busy) return;
       busy = true;
       if (refresh) { refresh.disabled = true; refresh.textContent = "⏳ جارٍ التحديث"; }
-      if (manual || !matches.length) setStatus("جارٍ جلب النتائج والمباريات...");
+      if (manual || !matches.length) setStatus("جارٍ جلب النتائج والمواعيد...");
       try {
-        var response = await fetch(endpoint + "&src=n-m-tv", { method: "GET", cache: "no-store" });
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        var payload = await response.json();
-        var fresh = extractMatches(payload);
-        if (!fresh.length && payload && payload.ok === false) throw new Error(payload.error || "تعذر جلب البيانات");
-        matches = fresh;
+        var fixturesUrl = "https://sportscore.com/api/v1/fixtures/?sport=football&date=" +
+          encodeURIComponent(algeriaDateKey()) + "&limit=50&src=n-m-tv";
+        var responses = await Promise.allSettled([
+          fetch(endpoint + "&src=n-m-tv", { method: "GET", cache: "no-store" }),
+          fetch(fixturesUrl, { method: "GET", cache: "no-store" })
+        ]);
+        var lists = [];
+        var failures = 0;
+        for (var i = 0; i < responses.length; i++) {
+          var outcome = responses[i];
+          if (outcome.status !== "fulfilled" || !outcome.value.ok) { failures++; continue; }
+          try {
+            var body = await outcome.value.json();
+            lists.push(extractMatches(body));
+          } catch (parseError) { failures++; }
+        }
+        if (failures === responses.length) throw new Error("تعذر الاتصال بمصدر النتائج");
+        matches = mergeMatchLists(lists);
         try { localStorage.setItem("nm_tv_match_cache_v1", JSON.stringify({ savedAt: Date.now(), matches: matches })); } catch (cacheError) {}
         renderMatches();
         var now = new Date();
         var stamp = new Intl.DateTimeFormat("ar-DZ", { timeZone: "Africa/Algiers", hour: "2-digit", minute: "2-digit" }).format(now);
         var updated = document.getElementById("tv-match-updated");
         if (updated) updated.textContent = stamp;
-        setStatus(matches.length ? "تم تحديث النتائج بنجاح. التحديث التلقائي يعمل كل دقيقة." :
-          "لا توجد بيانات مباريات متاحة حالياً من مزوّد النتائج.");
+        setStatus(matches.length ? "تم تحديث المباريات والنتائج. التحديث التلقائي يعمل كل دقيقة." :
+          "لا توجد مباريات مسجلة لهذا اليوم حالياً.");
       } catch (error) {
         if (!matches.length) {
           try {
