@@ -932,7 +932,7 @@ public class MainActivity extends Activity {
                     final java.util.ArrayList<MediaItem> items = new java.util.ArrayList<>();
                     for (String mediaUrl : mediaUrls) {
                         android.net.Uri uri = android.net.Uri.parse(mediaUrl);
-                        if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme())) continue;
+                        if (!"https".equalsIgnoreCase(uri.getScheme())) continue;
                         String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
                         String hint = (uri.getQueryParameter("format") + " " +
                             uri.getQueryParameter("type") + " " + uri.getQueryParameter("mime"))
