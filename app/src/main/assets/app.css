@@ -383,3 +383,48 @@ header{position:relative;padding-top:58px}
 }
 
 .tv-admin-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.tv-admin-stats .tv-profile-row{margin:0;border:1px solid #c39b43;background:#102b53;border-radius:12px;padding:14px;font-weight:700;line-height:1.7}@media(max-width:420px){.tv-admin-stats{grid-template-columns:1fr}}
+
+
+/* In-app live match center */
+.tv-matches-view{padding-bottom:24px}
+.tv-matches-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tv-matches-heading h2{margin-bottom:4px;color:#f4cc69}
+.tv-match-refresh{border:1px solid #f4cc69;border-radius:11px;padding:10px 14px;background:#d7ad4c;color:#071b3d;font:inherit;font-weight:800}
+.tv-match-refresh:disabled{opacity:.65}
+.tv-match-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.tv-match-summary article{display:flex;flex-direction:column;gap:5px;align-items:center;padding:12px 5px;border:1px solid #294c7b;border-radius:12px;background:#0b2344}
+.tv-match-summary strong{font-size:20px;color:#f4cc69}
+.tv-match-summary span{font-size:11px;color:#c8d5ea}
+.tv-match-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.tv-match-tabs button{min-height:42px;border:1px solid #49658a;border-radius:10px;background:#102b53;color:#e5edf8;font:inherit}
+.tv-match-tabs button[aria-pressed="true"]{background:#d7ad4c;color:#071b3d;border-color:#f4cc69;font-weight:800}
+.tv-match-search-label{display:grid;gap:7px;margin:12px 0;color:#dce7f7;font-size:13px;font-weight:bold}
+.tv-match-search-label input{width:100%;min-height:44px;padding:10px 12px;border:1px solid #49658a;border-radius:10px;background:#071b3d;color:#fff;font:inherit}
+.tv-match-status{min-height:24px;color:#f4cc69;font-size:12px;line-height:1.7}
+.tv-match-list{display:grid;gap:10px}
+.tv-match-card{padding:13px;border:1px solid #294c7b;border-radius:14px;background:linear-gradient(145deg,#102b53,#091b35);box-shadow:0 8px 22px #0002}
+.tv-match-card-top,.tv-match-card-footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tv-match-league{color:#f4cc69;font-size:12px;font-weight:800}
+.tv-match-state{padding:4px 8px;border-radius:20px;background:#263d5b;color:#dce7f7;font-size:11px}
+.tv-match-state-live{background:#612b35;color:#ffd6d6}
+.tv-match-state-finished{background:#183e38;color:#baf4dc}
+.tv-match-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin:15px 0}
+.tv-match-team{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;min-width:0}
+.tv-match-team img{width:34px;height:34px;object-fit:contain}
+.tv-match-team strong{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.tv-match-score{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:66px}
+.tv-match-score strong{font-size:21px;color:#f4cc69;white-space:nowrap}
+.tv-match-score small{font-size:10px;color:#c8d5ea;text-align:center}
+.tv-match-card-footer{border-top:1px solid #294c7b;padding-top:9px;color:#9eb0c8;font-size:11px}
+.tv-match-more{border:1px solid #49658a;border-radius:8px;padding:7px 10px;background:#17385c;color:#fff;font:inherit;font-size:11px}
+.tv-match-empty{padding:22px 14px;text-align:center;border:1px dashed #49658a;border-radius:12px;color:#c8d5ea;line-height:1.8}
+.tv-match-details{margin-top:16px;padding:14px;border:1px solid #d7ad4c88;border-radius:14px;background:#0b1729}
+.tv-match-details-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tv-match-details-head h3{color:#f4cc69;font-size:16px}
+.tv-match-details-head button{border:1px solid #49658a;border-radius:8px;padding:7px 10px;background:#17385c;color:#fff;font:inherit}
+.tv-match-detail-group{margin:12px 0;padding:10px;border:1px solid #294c7b;border-radius:10px;background:#10233e}
+.tv-match-detail-group h4{margin:0 0 8px;color:#f4cc69}
+.tv-match-detail-group p,.tv-match-detail-row{margin:6px 0;color:#dce7f7;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.tv-match-attribution{margin:14px 0 6px;text-align:center;font-size:11px;color:#9eb0c8}
+.tv-match-attribution a{color:#f4cc69;text-decoration:underline}
+@media(max-width:420px){.tv-match-summary span{font-size:10px}.tv-match-team strong{font-size:11px}.tv-match-score strong{font-size:18px}.tv-match-card{padding:10px}}
