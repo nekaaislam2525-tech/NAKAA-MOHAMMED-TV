@@ -163,6 +163,18 @@
           String(active),
         );
       });
+      if (name === "sources" && hasVerifiedSession() &&
+          typeof window.AndroidSupabase === "object") {
+        try {
+          var savedPersonalUrl = window.AndroidSupabase.getPersonalM3uUrl() || "";
+          if (savedPersonalUrl) {
+            personalUrl.value = savedPersonalUrl;
+            personalRestore.disabled = false;
+          }
+        } catch (restoreError) {
+          // The sources tab remains usable if local preference access fails.
+        }
+      }
     }
 
     definitions.forEach(function (definition) {
