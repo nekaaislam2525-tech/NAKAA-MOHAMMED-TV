@@ -1577,6 +1577,7 @@
     var status=document.getElementById("tv-settings-status");
     if(!panel || !open) return;
     function showStatus(message){if(status)status.textContent=message||"";}
+    var update=document.getElementById("tv-settings-update");
     function setUpdateBusy(busy){
       if(!update)return;
       update.disabled=!!busy;
@@ -1585,16 +1586,27 @@
     }
     open.addEventListener("click",function(){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"start"});});
     if(close)close.addEventListener("click",function(){panel.hidden=true;});
-    var update=document.getElementById("tv-settings-update");
     if(update)update.addEventListener("click",function(){
       if(update.disabled)return;
       setUpdateBusy(true);
-      showStatus("نتحقق من ملفات التحديث والاتصال بالخادم...");
-      if(window.AndroidApp && typeof window.AndroidApp.checkForUpdates==="function") {
-        window.AndroidApp.checkForUpdates();
-      } else {
+      showStatus("بدأ فحص التحديث. يرجى الانتظار...");
+      try {
+        if(window.AndroidApp && typeof window.AndroidApp.checkForUpdates==="function") {
+          window.AndroidApp.checkForUpdates();
+          if(window.__nakaUpdateTimer)window.clearTimeout(window.__nakaUpdateTimer);
+          window.__nakaUpdateTimer=window.setTimeout(function(){
+            setUpdateBusy(false);
+            showStatus("استغرق فحص التحديث وقتاً طويلاً. تحقق من الإنترنت ثم أعد المحاولة.");
+          },150000);
+        } else {
+          setUpdateBusy(false);
+          showStatus("هذه العملية متاحة من نسخة Android المثبتة فقط.");
+        }
+      } catch(error) {
+        if(window.__nakaUpdateTimer)window.clearTimeout(window.__nakaUpdateTimer);
+        window.__nakaUpdateTimer=null;
         setUpdateBusy(false);
-        showStatus("هذه العملية متاحة من نسخة Android المثبتة فقط.");
+        showStatus("تعذر بدء التحديث: "+(error&&error.message?error.message:"خطأ غير معروف"));
       }
     });
     var contact=document.getElementById("tv-settings-contact");
@@ -1655,6 +1667,7 @@
       }
     },
     setUpdateStatus: function(message, success) {
+      if(window.__nakaUpdateTimer){window.clearTimeout(window.__nakaUpdateTimer);window.__nakaUpdateTimer=null;}
       var status = document.getElementById("tv-settings-status");
       var button = document.getElementById("tv-settings-update");
       if(status) status.textContent = message || "";
