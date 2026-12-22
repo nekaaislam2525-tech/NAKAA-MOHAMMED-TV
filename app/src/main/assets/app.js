@@ -588,6 +588,18 @@
       importPlaylist(playlistUrl.value.trim(), "عام", customButton);
     });
     iptv.appendChild(customButton);
+    var refreshPlaylistButton = el("button", "tv-admin-button", "فحص وتحديث روابط القنوات الآن");
+    refreshPlaylistButton.type = "button";
+    refreshPlaylistButton.addEventListener("click", function() {
+      var address = playlistUrl.value.trim();
+      if (!address) {
+        playlistStatus.textContent = "أدخل رابط قائمة M3U أو M3U8 أولاً حتى يمكن فحص التغييرات.";
+        playlistUrl.focus();
+        return;
+      }
+      importPlaylist(address, "عام", refreshPlaylistButton);
+    });
+    iptv.appendChild(refreshPlaylistButton);
     iptv.appendChild(playlistStatus);
     root.appendChild(iptv);
     root.appendChild(el("h3", "", "إحصائيات الزبائن"));
