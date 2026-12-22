@@ -345,3 +345,18 @@ header{position:relative;padding-top:58px}
 .tv-settings-status{padding:8px 10px;border-radius:10px;background:#071629;min-height:40px}
 .tv-settings-panel{box-shadow:0 18px 45px #0005}
 \n\n.tv-match-panel{margin:14px 0;padding:20px;border:1px solid #d7ad4c66;border-radius:18px;background:linear-gradient(145deg,#142b49,#081426);text-align:center}.tv-match-live{display:inline-block;padding:8px 13px;border-radius:30px;background:#57232c;color:#ffb0b0;font-weight:bold}.tv-match-panel p{line-height:1.8;color:#c8d5ea}.tv-match-button{width:100%;min-height:50px;border:1px solid #f4cc69;border-radius:12px;background:linear-gradient(135deg,#e9c779,#b98b3e);color:#101a2a;font:inherit;font-weight:bold}\n
+
+/* Compact personal advertisement */
+.tv-personal-ad{display:flex;flex-direction:column;gap:6px;max-width:760px;margin:10px auto 16px;padding:10px 12px;border:1px solid #d7ad4c88;border-radius:12px;background:linear-gradient(120deg,#102b4b,#0b192c);overflow:hidden}
+.tv-ad-label{align-self:flex-start;padding:3px 8px;border-radius:20px;background:#d7ad4c;color:#142238;font-size:10px;font-weight:800}
+.tv-ad-title{margin:2px 0;color:#f4cc69;font-size:15px}
+.tv-ad-body{margin:0;color:#e5edf8;font-size:12px;line-height:1.6}
+.tv-ad-image{width:100%;max-height:105px;object-fit:cover;border-radius:8px}
+.tv-ad-link{align-self:flex-start;color:#f4cc69;font-size:12px;text-decoration:underline}
+.tv-ad-empty{margin:0;color:#9eb0c8;font-size:11px}
+#tv-ad-admin{margin-top:16px;padding:14px;border:1px solid #d7ad4c66;border-radius:14px;background:#0b1729}
+#tv-ad-admin h3{margin-top:0;color:#f4cc69}
+.tv-ad-toggle{display:flex;align-items:center;gap:10px;padding:10px;color:#e5edf8}
+.tv-ad-toggle input{width:20px;height:20px}
+.tv-ad-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tv-ad-status{min-height:1.4em;color:#f4cc69;font-size:12px}
