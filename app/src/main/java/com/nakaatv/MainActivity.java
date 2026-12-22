@@ -313,7 +313,8 @@ public class MainActivity extends Activity {
         final EditText input = new EditText(this);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        input.setHint("رمز المطوّر من 6 إلى 12 رقماً");
+        input.setHint("رمز المطوّر: 3 أو 4 أرقام");
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
         final AlertDialog dialog = new AlertDialog.Builder(this)
             .setTitle(hasDeveloperPin() ? "تغيير PIN المطوّر" : "إنشاء PIN المطوّر")
             .setMessage("هذا الرمز مستقل عن PIN فتح التطبيق.")
@@ -323,7 +324,7 @@ public class MainActivity extends Activity {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         final String pin = input.getText().toString();
-                        if (!pin.matches("[0-9]{6,12}")) { input.setError("استعمل من 6 إلى 12 رقماً"); return; }
+                        if (!pin.matches("[0-9]{3,4}")) { input.setError("استعمل 3 أو 4 أرقام فقط"); return; }
                         dialog.dismiss(); showDeveloperPinConfirmation(pin);
                     }
                 });
@@ -370,7 +371,7 @@ public class MainActivity extends Activity {
             @Override public void afterTextChanged(Editable editable) {
                 if (pending[0] != null) handler.removeCallbacks(pending[0]);
                 final String pin = editable.toString();
-                if (!pin.matches("[0-9]{6,12}")) return;
+                if (expectedLength > 0 ? pin.length() != expectedLength : !pin.matches("[0-9]{6,12}")) return;
                 if (expectedLength > 0 && pin.length() != expectedLength) return;
                 pending[0] = new Runnable() {
                     @Override public void run() {
@@ -407,12 +408,12 @@ public class MainActivity extends Activity {
         input.setLetterSpacing(0.28f);
         input.setGravity(android.view.Gravity.CENTER);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        input.setHint("●  ●  ●  ●  ●  ●");
+        input.setHint("●  ●  ●  ●");
         input.setPadding(24, 22, 24, 22);
         input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF2878FF));
-        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12)});
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(getSharedPreferences(DEV_PIN_PREFS, MODE_PRIVATE).getInt(DEV_PIN_LENGTH, 4))});
         final AlertDialog dialog = new AlertDialog.Builder(this).setTitle("🔐 دخول المطوّر")
-            .setMessage("أدخل رمز PIN من 6 إلى 12 رقماً. سيتم التحقق تلقائياً عند اكتمال الرمز.")
+            .setMessage("أدخل رمز PIN المحفوظ. سيتم التحقق تلقائياً عند اكتماله.")
             .setView(input).setNegativeButton("إلغاء", null).create();
         dialog.setOnShowListener(new DialogInterface.OnShowListener() {
             @Override public void onShow(DialogInterface d) {
@@ -459,15 +460,16 @@ public class MainActivity extends Activity {
         final EditText input = new EditText(this);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        input.setHint("رمز جديد من 6 إلى 12 رقماً");
+        input.setHint("رمز جديد: 3 أو 4 أرقام");
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
         new AlertDialog.Builder(this)
             .setTitle("تغيير رمز PIN")
             .setView(input)
             .setPositiveButton("حفظ", new DialogInterface.OnClickListener() {
                 @Override public void onClick(DialogInterface dialog, int which) {
                     final String pin = input.getText().toString();
-                    if (!pin.matches("[0-9]{6,12}")) {
-                        Toast.makeText(MainActivity.this, "استعمل من 6 إلى 12 رقماً", Toast.LENGTH_LONG).show();
+                    if (!pin.matches("[0-9]{3,4}")) {
+                        Toast.makeText(MainActivity.this, "استعمل 3 أو 4 أرقام فقط", Toast.LENGTH_LONG).show();
                         return;
                     }
                     showPinConfirmation(pin);
@@ -532,13 +534,13 @@ public class MainActivity extends Activity {
         input.setLetterSpacing(0.28f);
         input.setGravity(android.view.Gravity.CENTER);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        input.setHint(setup ? "●  ●  ●  ●  ●  ●" : "أدخل رمز PIN");
+        input.setHint(setup ? "●  ●  ●  ●" : "أدخل رمز PIN");
         input.setPadding(24, 22, 24, 22);
         input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF2878FF));
-        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12)});
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(setup ? 4 : getSharedPreferences(LOCK_PREFS, MODE_PRIVATE).getInt(LOCK_PIN_LENGTH, 12))});
         final AlertDialog dialog = new AlertDialog.Builder(this)
             .setTitle(setup ? "🔐 إنشاء رمز حماية" : "🔐 فتح التطبيق")
-            .setMessage(setup ? "أنشئ رمزاً من 6 إلى 12 رقماً." : "أدخل رمزك؛ سيتم فتح التطبيق تلقائياً عند اكتماله.")
+            .setMessage(setup ? "أنشئ رمزاً من 3 أو 4 أرقام." : "أدخل رمزك؛ سيتم فتح التطبيق تلقائياً عند اكتماله.")
             .setView(input).setCancelable(false)
             .setPositiveButton(setup ? "متابعة" : "فتح", setup ? null : null).create();
         dialog.setOnShowListener(new DialogInterface.OnShowListener() {
@@ -557,7 +559,7 @@ public class MainActivity extends Activity {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
                         @Override public void onClick(View v) {
                             final String pin = input.getText().toString();
-                            if (!pin.matches("[0-9]{6,12}")) { input.setError("استعمل من 6 إلى 12 رقماً"); return; }
+                            if (!pin.matches("[0-9]{3,4}")) { input.setError("استعمل 3 أو 4 أرقام فقط"); return; }
                             dialog.dismiss(); showPinConfirmation(pin);
                         }
                     });
@@ -583,6 +585,7 @@ public class MainActivity extends Activity {
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         input.setHint("أعد إدخال الرمز");
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
         input.setPadding(48, 24, 48, 24);
         final AlertDialog dialog = new AlertDialog.Builder(this)
             .setTitle("تأكيد رمز الحماية").setView(input).setCancelable(false)
