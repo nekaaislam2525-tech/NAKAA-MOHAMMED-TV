@@ -1043,6 +1043,17 @@
       var id = "personal-m3u-" + index;
       channels.push({id:id,name_ar:String(item.name || "قناة").slice(0,120),name_fr:String(item.name || "قناة").slice(0,120),category_id:categoryId,description_ar:"من قائمة M3U الشخصية",logo_url:item.logo || "",is_free:true,active:true,sort_order:9999});
     });
+    var publicChannels = [];
+    try { publicChannels = JSON.parse(localStorage.getItem("nakaa_tv_public_m3u_v1") || "[]"); } catch (e) { publicChannels = []; }
+    if (!Array.isArray(publicChannels)) publicChannels = [];
+    publicChannels = publicChannels.filter(function(item) { return item && typeof item.url === "string" && /^https:\/\//i.test(item.url); }).slice(0,600);
+    publicChannels.forEach(function(item, index) {
+      var categoryName = String(item.category || "قنوات عامة").slice(0,80);
+      var categoryId = "public-m3u-category-" + categoryName.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g,"-");
+      if (!categories.some(function(c) { return c.id === categoryId; })) categories.push({id:categoryId,name_ar:categoryName,name_fr:categoryName,active:true,sort_order:9998});
+      var id = "public-m3u-" + index;
+      channels.push({id:id,name_ar:String(item.name || "قناة").slice(0,120),name_fr:String(item.name || "قناة").slice(0,120),category_id:categoryId,description_ar:"من القوائم العامة العربية والفرنسية والرياضية",logo_url:item.logo || "",is_free:true,active:true,sort_order:9998});
+    });
     var plans = activeRows(data.plans, "code");
     var sourcesRestricted = data.sourcesRestricted === true;
     var sources = Array.isArray(data.sources) ? data.sources.filter(function (source) {
@@ -1075,6 +1086,7 @@
       return 4;
     }
     personalChannels.forEach(function(item,index) { sources.push({channel_id:"personal-m3u-"+index,stream_url:item.url,source_name:"قائمة M3U",quality:item.quality || "auto",active:true}); });
+    publicChannels.forEach(function(item,index) { sources.push({channel_id:"public-m3u-"+index,stream_url:item.url,source_name:"قائمة عامة",quality:item.quality || "auto",active:true}); });
     sources.forEach(function (source) {
       // The native bridge independently checks the official-host allowlist.
       if (!sourceByChannel[source.channel_id]) sourceByChannel[source.channel_id] = [];
@@ -1442,6 +1454,16 @@
         window.AndroidSupabase.getCatalog(),
       );
       if (catalog.ok) {
+        try {
+          if (typeof window.AndroidSupabase.loadPublicM3uCatalog === "function") {
+            var publicResult = JSON.parse(window.AndroidSupabase.loadPublicM3uCatalog());
+            if (publicResult.ok && Array.isArray(publicResult.channels)) {
+              localStorage.setItem("nakaa_tv_public_m3u_v1", JSON.stringify(publicResult.channels));
+            }
+          }
+        } catch (publicError) {
+          // Keep the last locally cached public channels if a list host is unavailable.
+        }
         renderCatalog(catalog);
         catalogLoaded = true;
       } else {
