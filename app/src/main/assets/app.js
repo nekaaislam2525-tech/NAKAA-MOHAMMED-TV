@@ -769,12 +769,74 @@
     }
   }
 
+
+  function setupSmartAssistant(main) {
+    if (!main || document.getElementById("tv-smart-assistant-view")) return;
+    var root = el("section", "tv-smart-assistant", "");
+    root.id = "tv-smart-assistant-view";
+    root.hidden = true;
+    root.appendChild(el("h2", "", "✨ المساعد الذكي N&M"));
+    root.appendChild(el("p", "tv-muted", "مساعد داخل التطبيق يرشدك إلى القنوات وإعدادات المشاهدة ويشخّص المشاكل الشائعة. يعمل محلياً دون إرسال بيانات حسابك."));
+    var form = el("form", "tv-smart-form", "");
+    var input = document.createElement("input");
+    input.type = "search";
+    input.placeholder = "اكتب سؤالك: كيف أشغّل M3U؟";
+    input.setAttribute("aria-label", "اكتب سؤالك للمساعد الذكي");
+    form.appendChild(input);
+    var ask = el("button", "tv-admin-button", "اسأل المساعد");
+    ask.type = "submit";
+    form.appendChild(ask);
+    root.appendChild(form);
+    var answer = el("div", "tv-smart-answer", "مرحباً! اسألني عن القنوات أو Xtream أو M3U أو التحديث أو مشاكل التشغيل.");
+    answer.setAttribute("role", "status");
+    answer.setAttribute("aria-live", "polite");
+    root.appendChild(answer);
+    var suggestions = el("div", "tv-smart-suggestions", "");
+    ["كيف أضيف قائمة M3U؟","كيف أستعمل Xtream؟","القنوات لا تعمل","كيف أحدث التطبيق؟"].forEach(function(q) {
+      var b = el("button", "tv-smart-chip", q); b.type = "button";
+      b.addEventListener("click", function(){ input.value=q; form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})); });
+      suggestions.appendChild(b);
+    });
+    root.appendChild(suggestions);
+    function openView(name) {
+      var button = document.querySelector('[data-main-view="' + name + '"]');
+      if (button) button.click();
+    }
+    function respond(q) {
+      var t = String(q || "").toLocaleLowerCase();
+      if (/m3u|قائمة|ملف/.test(t)) {
+        answer.textContent = "لإضافة قائمة: افتح «حسابي» ثم «قائمتي الخاصة»، أدخل رابط HTTPS لقائمة تملكها أو اختر ملف M3U/M3U8 من هاتفك، ثم اضغط «تحميل قائمتي». القوائم الشخصية تبقى على جهازك.";
+        answer.appendChild(el("button","tv-smart-action","فتح حسابي")); answer.lastChild.addEventListener("click",function(){openView("account");});
+      } else if (/xtream|اكسترام|إكسترام/.test(t)) {
+        answer.textContent = "افتح «حسابي» ثم «قائمتي الخاصة» وأدخل عنوان خادم مزوّدك واسم المستخدم وكلمة المرور. استخدم بيانات اشتراك تملكه. لا تشارك كلمة المرور مع أحد.";
+        answer.appendChild(el("button","tv-smart-action","فتح حسابي")); answer.lastChild.addEventListener("click",function(){openView("account");});
+      } else if (/تحديث|update|زر/.test(t)) {
+        answer.textContent = "التطبيق يفحص ملفات الواجهة تلقائياً عند التشغيل. للتحديث اليدوي افتح إعدادات التطبيق واضغط «تحديث محتوى التطبيق». يجب توفر الإنترنت. هذا التحديث لا يثبت APK جديداً ولا يغيّر حساباتك.";
+        var settings = document.getElementById("tv-settings-open"); if(settings){var b=el("button","tv-smart-action","فتح الإعدادات");b.addEventListener("click",function(){settings.click();});answer.appendChild(b);}
+      } else if (/لا تعمل|لا يشتغل|خطأ|بث|تشغيل|تقطيع|رابط/.test(t)) {
+        answer.textContent = "جرّب التأكد من الإنترنت، ثم اختبر الرابط في مزوّدك. روابط HTTPS وM3U8 الصالحة تعمل حسب دعم المصدر والمنطقة. إذا ظهر خطأ DNS فتأكد من كتابة عنوان الخادم كاملاً، وإذا ظهر 403 أو 404 فقد يكون الرابط منتهياً أو غير مصرح به.";
+        answer.appendChild(el("button","tv-smart-action","فتح القنوات")); answer.lastChild.addEventListener("click",function(){openView("channels");});
+      } else if (/مباراة|مباريات|نتائج|كرة|رياضة/.test(t)) {
+        answer.textContent = "يمكنك متابعة المباريات المباشرة والمواعيد والنتائج من مركز المباريات، مع تحديث دوري للبيانات.";
+        answer.appendChild(el("button","tv-smart-action","فتح المباريات")); answer.lastChild.addEventListener("click",function(){openView("matches");});
+      } else if (/قناة|قنوات|بحث/.test(t)) {
+        answer.textContent = "افتح القنوات واختر التصنيف المناسب. يمكنك البحث عن اسم القناة في مربع البحث أعلى القائمة إذا كان متاحاً.";
+        answer.appendChild(el("button","tv-smart-action","فتح القنوات")); answer.lastChild.addEventListener("click",function(){openView("channels");});
+      } else {
+        answer.textContent = "أستطيع إرشادك حالياً في إضافة M3U وXtream، مشاكل تشغيل القنوات، التحديث، ومركز المباريات. اكتب سؤالك بكلمات أوضح.";
+      }
+    }
+    form.addEventListener("submit",function(event){event.preventDefault();clear(answer);respond(input.value);});
+    main.appendChild(root);
+  }
+
   function setupMainNavigation(main) {
     if (!main || document.getElementById("tv-main-navigation")) return;
     var nav=el("nav","tv-main-navigation","");
     nav.id="tv-main-navigation"; nav.setAttribute("aria-label","التنقل الرئيسي");
     var views=[
       ["home","الرئيسية","tv-home-view"],
+      ["assistant","المساعد الذكي","tv-smart-assistant-view"],
       ["channels","القنوات","tv-channels-view"],
       ["matches","المباريات","tv-matches-view"],
       ["plans","الاشتراكات","tv-plans-view"],
@@ -1996,6 +2058,7 @@
   setupMatchCenter();
   addAdminSection(document.querySelector("main"));
   setupPersonalAds();
+  setupSmartAssistant(document.querySelector("main"));
   setupMainNavigation(document.querySelector("main"));
   window.NAKAA_TV_UI = {
     setUpdateNotice: function (available, latest, installed) {
