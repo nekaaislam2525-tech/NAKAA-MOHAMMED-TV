@@ -272,7 +272,7 @@
     var personalFile = document.createElement("input"); personalFile.type = "file"; personalFile.accept = ".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl"; personalFileLabel.appendChild(personalFile); personalForm.appendChild(personalFileLabel);
     var personalLoad = el("button", "tv-admin-button", "تحميل قائمتي"); personalLoad.type = "submit"; personalForm.appendChild(personalLoad);
     var personalRestore = el("button", "tv-admin-button", "إعادة تحميل آخر قائمة"); personalRestore.type = "button"; personalRestore.disabled = true; personalForm.appendChild(personalRestore);
-    var personalClear = el("button", "tv-logout", "حذف رابط قائمتي المحفوظ"); personalClear.type = "button"; personalForm.appendChild(personalClear);
+    var personalClear = el("button", "tv-logout", "حذف القائمة والروابط المحفوظة"); personalClear.type = "button"; personalForm.appendChild(personalClear);
     panels.sources.appendChild(personalForm);
     var personalStatus = el("p", "tv-offline", "القائمة الشخصية غير محمّلة."); panels.sources.appendChild(personalStatus);
     try {
@@ -290,7 +290,12 @@
       if (typeof window.AndroidSupabase !== "object") return;
       try {
         var cleared = JSON.parse(window.AndroidSupabase.clearPersonalM3uUrl());
-        if (cleared.ok) { personalUrl.value = ""; personalRestore.disabled = true; personalStatus.textContent = "تم حذف رابط القائمة المحفوظ من هذا الحساب."; clear(personalList); savePersonalChannels([]); refreshSessionAndCatalog(); }
+        if (cleared.ok) {
+          if (typeof window.AndroidSupabase.clearPersonalChannels === "function") window.AndroidSupabase.clearPersonalChannels();
+          personalUrl.value = ""; personalRestore.disabled = true;
+          personalStatus.textContent = "تم حذف القائمة وروابط القنوات المحفوظة من هذا الهاتف.";
+          clear(personalList); savePersonalChannels([]); refreshSessionAndCatalog();
+        }
         else personalStatus.textContent = cleared.error || "تعذر حذف الرابط.";
       } catch (clearError) { personalStatus.textContent = "تعذر حذف الرابط المحفوظ."; }
     });
@@ -441,9 +446,6 @@
       xtreamLoad.disabled = true; xtreamLoad.textContent = "جارٍ الاتصال..."; personalStatus.textContent = "جارٍ الاتصال بمزوّد الاشتراك..."; clear(personalList);
       try {
         var server = xtreamServer.value.trim().replace(/\/player_api\.php\/?$/i, "").replace(/\/$/, "");
-        if (/^http:\/\//i.test(server) && !window.confirm("تنبيه أمني: خادم Xtream يستخدم اتصالاً غير مشفّر. قد يتمكن الآخرون على الشبكة من رؤية بيانات الاشتراك. هل تريد المتابعة؟")) {
-          personalStatus.textContent = "تم إلغاء الاتصال لحماية بياناتك."; return;
-        }
         var xtream = JSON.parse(window.AndroidSupabase.loadPersonalXtream(server, xtreamUser.value.trim(), xtreamPass.value));
         if (!xtream.ok) personalStatus.textContent = xtream.error || "تعذر تحميل اشتراك Xtream.";
         else if (!Array.isArray(xtream.channels) || !xtream.channels.length) personalStatus.textContent = "اتصل الخادم لكن لم يُرجع قنوات مباشرة.";
