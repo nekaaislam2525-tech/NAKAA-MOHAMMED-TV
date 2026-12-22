@@ -393,14 +393,21 @@
     var xtreamServer = xtreamField("رابط الخادم HTTPS", "url", "https://provider.example:8443");
     var xtreamUser = xtreamField("اسم المستخدم", "text", "اسم المستخدم");
     var xtreamPass = xtreamField("كلمة المرور", "password", "كلمة المرور");
-    var xtreamLoad = el("button", "tv-admin-button", "تحميل قنوات الاشتراك"); xtreamLoad.type = "submit"; xtreamForm.appendChild(xtreamLoad); panels.sources.appendChild(xtreamForm);
-    xtreamForm.addEventListener("submit", function(event) {
-      event.preventDefault();
-      if (!hasVerifiedSession()) { personalStatus.textContent = "سجّل الدخول إلى حسابك أولاً."; return; }
-      xtreamLoad.disabled = true; personalStatus.textContent = "جارٍ الاتصال بمزوّد الاشتراك..."; clear(personalList);
+    var xtreamLoad = el("button", "tv-admin-button", "تحميل قنوات الاشتراك"); xtreamLoad.type = "button"; xtreamForm.appendChild(xtreamLoad); panels.sources.appendChild(xtreamForm);
+    xtreamLoad.addEventListener("click", function() {
+      if (!xtreamServer.value.trim() || !xtreamUser.value.trim() || !xtreamPass.value) {
+        personalStatus.textContent = "أدخل رابط الخادم واسم المستخدم وكلمة المرور أولاً."; return;
+      }
+      if (!hasVerifiedSession()) { personalStatus.textContent = "سجّل الدخول إلى حسابك أولاً ثم أعد المحاولة."; return; }
+      if (!window.AndroidSupabase || typeof window.AndroidSupabase.loadPersonalXtream !== "function") {
+        personalStatus.textContent = "ميزة Xtream غير متاحة في هذه النسخة. حدّث التطبيق ثم أعد المحاولة."; return;
+      }
+      xtreamLoad.disabled = true; xtreamLoad.textContent = "جارٍ الاتصال..."; personalStatus.textContent = "جارٍ الاتصال بمزوّد الاشتراك..."; clear(personalList);
       try {
-        var xtream = JSON.parse(window.AndroidSupabase.loadPersonalXtream(xtreamServer.value.trim(), xtreamUser.value.trim(), xtreamPass.value));
+        var server = xtreamServer.value.trim().replace(/\\/player_api\\.php\\/?$/i, "").replace(/\\/$/, "");
+        var xtream = JSON.parse(window.AndroidSupabase.loadPersonalXtream(server, xtreamUser.value.trim(), xtreamPass.value));
         if (!xtream.ok) personalStatus.textContent = xtream.error || "تعذر تحميل اشتراك Xtream.";
+        else if (!Array.isArray(xtream.channels) || !xtream.channels.length) personalStatus.textContent = "اتصل الخادم لكن لم يُرجع قنوات مباشرة.";
         else {
           savePersonalChannels(xtream.channels);
           personalStatus.textContent = "تم تحميل " + xtream.count + " قناة وربطها بصفحة القنوات الرئيسية. كلمة المرور لم تُحفظ في التطبيق.";
@@ -414,8 +421,8 @@
           });
           xtreamPass.value = "";
         }
-      } catch(error) { personalStatus.textContent = "تعذر الاتصال بمزوّد الاشتراك."; }
-      xtreamLoad.disabled = false;
+      } catch(error) { personalStatus.textContent = "تعذر تنفيذ طلب Xtream: " + (error && error.message ? error.message : "تحقق من بيانات الاشتراك والاتصال."); }
+      xtreamLoad.disabled = false; xtreamLoad.textContent = "تحميل قنوات الاشتراك";
     });
 
     panels.profile.appendChild(el("button", "tv-logout", "تسجيل الخروج"));
