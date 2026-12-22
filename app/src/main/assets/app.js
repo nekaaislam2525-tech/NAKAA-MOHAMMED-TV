@@ -327,21 +327,46 @@
     playlistUrl.type = "url"; playlistUrl.placeholder = "https://example.com/playlist.m3u";
     playlistUrl.required = true; playlistLabel.appendChild(playlistUrl); iptv.appendChild(playlistLabel);
     var playlistStatus = el("p", "tv-admin-status", "");
-    var playlistButton = el("button", "tv-admin-button", "استيراد القنوات");
-    playlistButton.type = "button";
-    playlistButton.addEventListener("click", function() {
+    var presetLists = [
+      {name:"القائمة الشاملة (Free-TV)", url:"https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8", category:"عام"},
+      {name:"الأخبار", url:"https://iptv-org.github.io/iptv/categories/news.m3u", category:"القنوات الإخبارية"},
+      {name:"الوثائقيات", url:"https://iptv-org.github.io/iptv/categories/documentary.m3u", category:"القنوات الوثائقية"},
+      {name:"الأطفال والكرتون", url:"https://iptv-org.github.io/iptv/categories/kids.m3u", category:"قنوات الأطفال والكرتون"},
+      {name:"الترفيه العام", url:"https://iptv-org.github.io/iptv/categories/entertainment.m3u", category:"قنوات الترفيه"},
+      {name:"القنوات الفرنسية", url:"https://iptv-org.github.io/iptv/languages/fra.m3u", category:"القنوات الفرنسية"}
+    ];
+    function importPlaylist(address, category, button) {
       if (!isAdminSession() || typeof window.AndroidSupabase !== "object") { playlistStatus.textContent = "الدخول بحساب المسؤول مطلوب."; return; }
-      var address = playlistUrl.value.trim();
       if (!/^https:\/\//i.test(address)) { playlistStatus.textContent = "يجب أن يبدأ الرابط بـ HTTPS."; return; }
-      playlistButton.disabled = true; playlistStatus.textContent = "جارٍ تحميل القائمة وفحص القنوات...";
+      button.disabled = true;
+      playlistStatus.textContent = "جارٍ تحميل " + category + " وفحص روابط البث...";
       try {
-        var imported = JSON.parse(window.AndroidSupabase.adminImportM3u(address));
-        playlistStatus.textContent = imported.ok ? ("اكتمل الاستيراد: " + imported.imported + " قناة، وتم تجاوز " + imported.skipped + " رابط غير صالح.") : (imported.error || "تعذر استيراد القائمة.");
+        var imported = JSON.parse(window.AndroidSupabase.adminImportM3u(address, category));
+        playlistStatus.textContent = imported.ok
+          ? ("اكتمل الاستيراد: " + imported.imported + " قناة، تم تجاوز " + imported.skipped + "، وأُنشئ " + (imported.categories_created || 0) + " تصنيف.")
+          : (imported.error || "تعذر استيراد القائمة.");
         if (imported.ok) refreshSessionAndCatalog();
       } catch (error) { playlistStatus.textContent = "تعذر الاتصال أو قراءة القائمة."; }
-      playlistButton.disabled = false;
+      button.disabled = false;
+    }
+    var presetsTitle = el("h4", "", "قوائم جاهزة للاستيراد");
+    iptv.appendChild(presetsTitle);
+    presetLists.forEach(function(item) {
+      var presetButton = el("button", "tv-admin-button", "استيراد " + item.name);
+      presetButton.type = "button";
+      presetButton.addEventListener("click", function() {
+        importPlaylist(item.url, item.category, presetButton);
+      });
+      iptv.appendChild(presetButton);
     });
-    iptv.appendChild(playlistButton); iptv.appendChild(playlistStatus); root.appendChild(iptv);
+    var customButton = el("button", "tv-admin-button", "استيراد الرابط الذي أدخلته");
+    customButton.type = "button";
+    customButton.addEventListener("click", function() {
+      importPlaylist(playlistUrl.value.trim(), "عام", customButton);
+    });
+    iptv.appendChild(customButton);
+    iptv.appendChild(playlistStatus);
+    root.appendChild(iptv);
     root.appendChild(el("h3", "", "الزبائن المسجلون"));
     var customers=el("div","", ""); customers.id="tv-admin-customers"; root.appendChild(customers);
     root.appendChild(el("h3", "", "طلبات الاشتراك والمشتركون"));
