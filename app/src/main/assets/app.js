@@ -164,6 +164,9 @@
           String(active),
         );
       });
+      if (name === "history" && hasVerifiedSession()) {
+        refreshWatchHistory();
+      }
       if (name === "sources" && hasVerifiedSession() &&
           typeof window.AndroidSupabase === "object") {
         try {
@@ -259,8 +262,42 @@
     panels.history.appendChild(
       el("h3", "", "سجل المشاهدة"),
     );
+    panels.history.appendChild(el("p", "tv-muted", "آخر 50 مشاهدة محفوظة في حسابك السحابي."));
+    var historyRefresh = el("button", "tv-admin-button", "⟳ تحديث سجل المشاهدة");
+    historyRefresh.type = "button";
+    panels.history.appendChild(historyRefresh);
+    var historyStatus = el("p", "tv-offline", "اضغط تحديث لعرض أحدث السجلات.");
+    historyStatus.setAttribute("aria-live", "polite");
+    panels.history.appendChild(historyStatus);
     panels.history.appendChild(el("div", "", ""));
     panels.history.lastChild.id = "tv-watch-history-list";
+
+    function refreshWatchHistory() {
+      if (!hasVerifiedSession() || typeof window.AndroidSupabase !== "object" ||
+          typeof window.AndroidSupabase.getAccount !== "function") {
+        historyStatus.textContent = "سجّل الدخول أولاً لعرض سجل المشاهدة.";
+        return;
+      }
+      historyRefresh.disabled = true;
+      historyStatus.textContent = "جارٍ تحميل سجل المشاهدة...";
+      try {
+        var account = JSON.parse(window.AndroidSupabase.getAccount());
+        if (!account || !account.ok) {
+          throw new Error(account && account.error ? account.error : "تعذر تحميل سجل المشاهدة.");
+        }
+        renderAccount(account);
+        var count = Array.isArray(account.history) ? account.history.length : 0;
+        historyStatus.textContent = count
+          ? "تم تحديث السجل بنجاح • " + count + " مشاهدة محفوظة."
+          : "لا توجد مشاهدات محفوظة في حسابك حتى الآن.";
+      } catch (historyError) {
+        historyStatus.textContent = historyError && historyError.message
+          ? historyError.message : "تعذر تحديث السجل. تحقق من الإنترنت ثم أعد المحاولة.";
+      } finally {
+        historyRefresh.disabled = false;
+      }
+    }
+    historyRefresh.addEventListener("click", refreshWatchHistory);
 
     panels.sources.appendChild(el("h3", "", "قائمة IPTV الخاصة بي"));
     panels.sources.appendChild(el("p", "tv-muted", "أدخل رابط M3U/M3U8 قانونياً تملكه أو اشتركت فيه. القائمة تُحمّل على هذا الهاتف فقط ولا تُنشر للزبائن الآخرين."));
