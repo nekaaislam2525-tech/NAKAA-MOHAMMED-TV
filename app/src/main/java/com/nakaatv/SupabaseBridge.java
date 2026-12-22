@@ -143,6 +143,96 @@ public class SupabaseBridge {
     }
 
     @JavascriptInterface
+    public String loadPublicM3uCatalog() {
+        final String cacheKey = "public_m3u_catalog_v1";
+        final String timeKey = "public_m3u_catalog_time_v1";
+        SharedPreferences prefs = getPrefs();
+        String cached = prefs.getString(cacheKey, "");
+        long lastLoaded = prefs.getLong(timeKey, 0L);
+        if (cached.length() > 0 && System.currentTimeMillis() - lastLoaded < 6L * 60L * 60L * 1000L) {
+            return cached;
+        }
+
+        String[] playlistUrls = {
+            "https://iptv-org.github.io/iptv/languages/ara.m3u",
+            "https://iptv-org.github.io/iptv/languages/fra.m3u",
+            "https://iptv-org.github.io/iptv/categories/sports.m3u"
+        };
+        String[] defaultCategories = {"قنوات عربية", "قنوات فرنسية", "قنوات رياضية"};
+        JSONArray entries = new JSONArray();
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+
+        for (int listIndex = 0; listIndex < playlistUrls.length && entries.length() < 600; listIndex++) {
+            HttpURLConnection connection = null;
+            try {
+                URL playlist = new URL(playlistUrls[listIndex]);
+                connection = (HttpURLConnection) playlist.openConnection();
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(12000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("User-Agent", "NAKAA-TV-PRO/1.2.3");
+                int status = connection.getResponseCode();
+                if (status != 200 || !"https".equalsIgnoreCase(connection.getURL().getProtocol())) continue;
+
+                String extInfo = "";
+                int bytes = 0;
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null && entries.length() < 600) {
+                        bytes += line.length();
+                        if (bytes > 2 * 1024 * 1024) break;
+                        line = line.trim();
+                        if (line.startsWith("#EXTINF")) {
+                            extInfo = line;
+                        } else if (line.startsWith("https://") && extInfo.length() > 0) {
+                            if (seen.add(line)) {
+                                int comma = extInfo.lastIndexOf(',');
+                                String name = comma >= 0 ? extInfo.substring(comma + 1).trim() : "قناة";
+                                if (name.length() == 0) name = "قناة";
+                                String category = m3uAttribute(extInfo, "group-title");
+                                if (category.length() == 0) category = defaultCategories[listIndex];
+                                JSONObject item = new JSONObject();
+                                item.put("name", name.substring(0, Math.min(120, name.length())));
+                                item.put("category", category.substring(0, Math.min(80, category.length())));
+                                String logo = m3uAttribute(extInfo, "tvg-logo");
+                                item.put("logo", logo.startsWith("https://") ? logo : "");
+                                item.put("quality", normalizeM3uQuality(extInfo));
+                                item.put("url", line);
+                                entries.put(item);
+                            }
+                            extInfo = "";
+                        } else if (line.length() > 0 && !line.startsWith("#")) {
+                            extInfo = "";
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // Keep channels from other public lists if one source is unavailable.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }
+
+        try {
+            if (entries.length() > 0) {
+                JSONObject result = new JSONObject();
+                result.put("ok", true);
+                result.put("channels", entries);
+                result.put("count", entries.length());
+                result.put("updatedAt", System.currentTimeMillis());
+                String value = result.toString();
+                prefs.edit().putString(cacheKey, value).putLong(timeKey, System.currentTimeMillis()).apply();
+                return value;
+            }
+            if (cached.length() > 0) return cached;
+            return error("لم تتوفر قوائم القنوات العامة حالياً. تحقق من الإنترنت ثم أعد المحاولة.");
+        } catch (Exception exception) {
+            return error(exception.getMessage());
+        }
+    }
+
+    @JavascriptInterface
     public String loadPersonalM3u(String playlistUrl) {
         HttpURLConnection connection = null;
         try {
