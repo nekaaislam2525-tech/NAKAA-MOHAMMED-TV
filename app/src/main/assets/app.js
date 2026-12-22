@@ -1078,11 +1078,14 @@
         break;
       }
     }
-    if (/bein|بي.?إن/.test(name)) return "bein";
-    if (/تونسي|تونس|tunisi/.test(name + " " + category)) return "tunisia";
-    if (/جزائر|الجزائر|alg[eé]r|tv[1-6]|canal alg[eé]rie/.test(name + " " + category)) return "algeria";
-    if (/رياض|sport/.test(category + " " + name)) return "sports";
-    return "other";
+    var value = category + " " + name;
+    if (/رياض|sport|bein|بي.?إن|كرة|football/.test(value)) return "sports";
+    if (/أطفال|اطفال|طفل|kids|children|cartoon|animation|طيور الجنة|براعم|سبيستون/.test(value)) return "kids";
+    if (/وثائق|document|discovery|nat geo|national geographic|history|animal planet/.test(value)) return "documentary";
+    if (/أخبار|اخبار|news|الجزيرة|العربية|الحدث|فرانس 24|sky news|bbc news/.test(value)) return "news";
+    if (/أجنبية|اجنبية|أجنبي|اجنبي|foreign|international|فرنسية|فرنسي|فرنسية|english|france|usa|uk|أوروبية|اوروبية/.test(value)) return "foreign";
+    if (/عربية|العربية|arabic|عربي|الجزائر|جزائر|تونس|مصر|لبنان|المغرب|سوريا|السعودية|iraq|kuwait|oman|qatar/.test(value)) return "arabic";
+    return "arabic";
   }
 
   function renderCatalog(data) {
@@ -1232,33 +1235,22 @@
     }
 
     var quickFilters = [
-      { type: "all", value: "all", label: "🌍 كل القنوات" },
-      { type: "group", value: "sports", label: "🏆 رياضية" },
-      { type: "group", value: "algeria", label: "🇩🇿 جزائرية" },
-      { type: "group", value: "tunisia", label: "🇹🇳 تونسية" },
-      { type: "group", value: "bein", label: "📡 beIN SPORTS" },
+      { type: "all", value: "all", label: "🌐 كل القنوات" },
+      { type: "group", value: "sports", label: "⚽ قنوات رياضية" },
+      { type: "group", value: "arabic", label: "🌙 قنوات عربية" },
+      { type: "group", value: "kids", label: "🧸 قنوات أطفال" },
+      { type: "group", value: "documentary", label: "🌍 قنوات وثائقية" },
+      { type: "group", value: "foreign", label: "🎬 قنوات أجنبية" },
+      { type: "group", value: "news", label: "📰 قنوات إخبارية" },
       { type: "favorites", value: "favorites", label: "⭐ المفضلة" }
     ];
     quickFilters.forEach(function (item) {
-      var button = el("button", "tv-filter-button", item.label);
+      var button = el("button", "tv-filter-button tv-category-button", item.label);
       button.type = "button";
       button.setAttribute("aria-pressed", "false");
       button.addEventListener("click", function () {
         selected = { type: item.type, value: item.value };
         favoritesOnly = item.type === "favorites";
-        status.textContent = "";
-        draw();
-      });
-      filter.appendChild(button);
-    });
-    categories.forEach(function (category) {
-      var button = el("button", "tv-filter-button tv-category-button",
-        "📂 " + (category.name_ar || category.name_fr || "تصنيف"));
-      button.type = "button";
-      button.setAttribute("aria-pressed", "false");
-      button.addEventListener("click", function () {
-        selected = { type: "category", value: category.id };
-        favoritesOnly = false;
         status.textContent = "";
         draw();
       });
