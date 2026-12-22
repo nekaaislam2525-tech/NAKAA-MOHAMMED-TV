@@ -376,8 +376,8 @@ public class SupabaseBridge {
             String base = normalizeUrl(server);
             android.net.Uri baseUri = android.net.Uri.parse(base);
             String scheme = baseUri.getScheme();
-            if (!"https".equalsIgnoreCase(scheme) || baseUri.getHost() == null)
-                return error("رابط Xtream يجب أن يبدأ بـ HTTPS لحماية اسم المستخدم وكلمة المرور.");
+            if (!( "https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme)) || baseUri.getHost() == null)
+                return error("أدخل رابط Xtream صحيحاً يبدأ بـ http:// أو https://.");
             if (username == null || username.trim().length() == 0 || password == null || password.length() == 0)
                 return error("أدخل اسم المستخدم وكلمة المرور.");
             String query = "/player_api.php?username=" + java.net.URLEncoder.encode(username.trim(), "UTF-8")
@@ -393,8 +393,11 @@ public class SupabaseBridge {
                 if (detail.length() > 160) detail = detail.substring(0,160);
                 return error("خادم Xtream ردّ برمز HTTP " + code + (detail.length() > 0 ? ": " + detail : ""));
             }
-            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol()))
-                return error("رفض التطبيق تحويل الاتصال إلى اتصال غير آمن.");
+            String finalScheme = connection.getURL().getProtocol();
+            if (!"https".equalsIgnoreCase(finalScheme) && !"http".equalsIgnoreCase(finalScheme))
+                return error("رفض التطبيق تحويل الاتصال إلى بروتوكول غير مدعوم.");
+            if ("https".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(finalScheme))
+                return error("رفض التطبيق التحويل من HTTPS إلى HTTP لحماية بيانات الدخول.");
             String response = readResponse(connection.getInputStream()).trim();
             if (response.length() == 0) return error("الخادم أعاد استجابة فارغة. تحقق من بيانات الاشتراك.");
             JSONArray raw;
@@ -663,7 +666,8 @@ public class SupabaseBridge {
     }
 
     private boolean isDirectMediaUri(android.net.Uri uri) {
-        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) return false;
+        if (uri == null || uri.getHost() == null ||
+            !("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) return false;
         String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
         String hint = (uri.getQueryParameter("format") + " " +
             uri.getQueryParameter("type") + " " + uri.getQueryParameter("mime"))
