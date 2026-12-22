@@ -455,6 +455,18 @@ public class SupabaseBridge {
         return clean;
     }
 
+    private boolean isDirectMediaUri(android.net.Uri uri) {
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) return false;
+        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
+        String hint = (uri.getQueryParameter("format") + " " +
+            uri.getQueryParameter("type") + " " + uri.getQueryParameter("mime"))
+            .toLowerCase(java.util.Locale.ROOT);
+        return path.matches("(?s).*\\.(m3u8|mpd|mp4|webm)$") ||
+            hint.contains("m3u8") || hint.contains("mpegurl") || hint.contains("hls") ||
+            hint.contains("dash") || hint.contains("application/dash+xml") || hint.contains("mp4") ||
+            hint.contains("webm") || hint.contains("video/");
+    }
+
     @JavascriptInterface
     public String openStreams(String streamsJson) {
         if (streamsJson == null) return error("قائمة مصادر البث غير صالحة.");
@@ -464,9 +476,7 @@ public class SupabaseBridge {
             for (int i = 0; i < input.length() && urls.size() < 12; i++) {
                 String value = input.optString(i, "").trim();
                 android.net.Uri uri = android.net.Uri.parse(value);
-                String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
-                if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
-                    && path.matches("(?s).*\\.(m3u8|mpd|mp4|webm)$")) {
+                if (isDirectMediaUri(uri)) {
                     if (!urls.contains(value)) urls.add(value);
                 }
             }
@@ -498,8 +508,7 @@ public class SupabaseBridge {
                  host.equals("youtube.com") || host.endsWith(".youtube.com") ||
                  host.equals("youtube-nocookie.com") || host.endsWith(".youtube-nocookie.com") ||
                   host.equals("shahid.mbc.net") || host.endsWith(".shahid.mbc.net"));
-            String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
-            boolean directMedia = path.matches("(?s).*\\.(m3u8|mpd|mp4|webm)$");
+            boolean directMedia = isDirectMediaUri(uri);
             if (directMedia) {
                 if (!(context instanceof MainActivity)) return error("مشغل الفيديو غير متاح.");
                 ((MainActivity) context).openDirectMedia(uri.toString());
