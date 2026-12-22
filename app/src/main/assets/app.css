@@ -428,3 +428,13 @@ header{position:relative;padding-top:58px}
 .tv-match-attribution{margin:14px 0 6px;text-align:center;font-size:11px;color:#9eb0c8}
 .tv-match-attribution a{color:#f4cc69;text-decoration:underline}
 @media(max-width:420px){.tv-match-summary span{font-size:10px}.tv-match-team strong{font-size:11px}.tv-match-score strong{font-size:18px}.tv-match-card{padding:10px}}
+
+/* Smart on-device help assistant */
+.tv-smart-assistant{margin:18px 0;padding:18px;border:1px solid #d7ad4c66;border-radius:18px;background:linear-gradient(145deg,#102b53,#091a33)}
+.tv-smart-assistant h2{color:#f4cc69}
+.tv-smart-form{display:grid;gap:10px}
+.tv-smart-form input{width:100%;min-height:48px;padding:12px;border:1px solid #49658a;border-radius:11px;background:#071b3d;color:#fff;font:inherit}
+.tv-smart-answer{margin:14px 0;padding:14px;border:1px solid #49658a;border-radius:12px;background:#071b3d;color:#e7eefb;line-height:1.9;white-space:pre-wrap}
+.tv-smart-suggestions{display:flex;flex-wrap:wrap;gap:8px}
+.tv-smart-chip,.tv-smart-action{border:1px solid #d7ad4c;border-radius:10px;padding:9px 12px;background:#17385c;color:#fff;font:inherit;margin:4px;cursor:pointer}
+.tv-smart-action{display:block;background:#d7ad4c;color:#071b3d;font-weight:bold}
