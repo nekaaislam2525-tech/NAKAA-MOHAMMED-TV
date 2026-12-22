@@ -60,11 +60,12 @@
     }
 
     var statusText = configured
-      ? "أدخل بياناتك للمتابعة."
+      ? "أدخل بياناتك للمتابعة. يحفظ التطبيق جلسة الدخول على الهاتف لتجنب طلب كلمة المرور كل مرة، ولا يحفظ كلمة المرور نفسها."
       : "المصادقة غير مفعّلة؛ يلزم توفير إعداد Supabase.";
     box.appendChild(
       el("p", "tv-offline", statusText),
     );
+    if (action === "تسجيل الدخول") box.firstChild.textContent = hasVerifiedSession() ? "حسابك محفوظ على هذا الهاتف؛ إذا أردت حساباً آخر سجّل الخروج أولاً." : statusText;
 
     fields.forEach(function (field) {
       var label = el("label", "tv-field", "");
@@ -466,12 +467,15 @@
       xtreamLoad.disabled = false; xtreamLoad.textContent = "تحميل قنوات الاشتراك";
     });
 
-    panels.profile.appendChild(el("button", "tv-logout", "تسجيل الخروج"));
+    panels.profile.appendChild(el("button", "tv-logout", "تسجيل الخروج والدخول بحساب آخر"));
     panels.profile.lastChild.type = "button";
     panels.profile.lastChild.addEventListener("click", function () {
       if (typeof window.AndroidSupabase !== "object") return;
-      window.AndroidSupabase.signOut();
+      var signedOut = window.AndroidSupabase.signOut();
       updateAccountStatus();
+      var loginMessage = document.querySelector("#tv-panel-login .tv-offline");
+      if (loginMessage) loginMessage.textContent = "تم تسجيل الخروج من الحساب. يمكنك الآن إدخال حساب آخر.";
+      try { refreshSessionAndCatalog(); } catch (refreshError) {}
       panels.profile.querySelectorAll(".tv-profile-row").forEach(function (row) {
         row.textContent = row.id === "tv-profile-name" ? "الاسم الظاهر: —" : "رقم الهاتف: —";
       });
@@ -586,7 +590,12 @@
     iptv.appendChild(customButton);
     iptv.appendChild(playlistStatus);
     root.appendChild(iptv);
-    root.appendChild(el("h3", "", "الزبائن المسجلون"));
+    root.appendChild(el("h3", "", "إحصائيات الزبائن"));
+    var stats=el("div","tv-admin-stats",""); stats.id="tv-admin-stats";
+    var registered=el("article","tv-profile-row",""); registered.id="tv-admin-registered-count";
+    var online=el("article","tv-profile-row",""); online.id="tv-admin-online-count";
+    stats.appendChild(registered); stats.appendChild(online); root.appendChild(stats);
+    root.appendChild(el("h3", "", "الزبائن المسجلون بالأسماء"));
     var customers=el("div","", ""); customers.id="tv-admin-customers"; root.appendChild(customers);
     root.appendChild(el("h3", "", "طلبات الاشتراك والمشتركون"));
     var subscriptions=el("div","", ""); subscriptions.id="tv-admin-subscriptions"; root.appendChild(subscriptions);
@@ -796,6 +805,10 @@
     if(!subList || !payList || !customerList) return;
     clear(customerList); clear(subList); clear(payList);
     var customers=Array.isArray(data.customers)?data.customers:[];
+    var registeredCount=document.getElementById("tv-admin-registered-count");
+    var onlineCount=document.getElementById("tv-admin-online-count");
+    if(registeredCount) registeredCount.textContent="إجمالي الحسابات المسجلة: "+customers.length;
+    if(onlineCount) onlineCount.textContent="المتصلون الآن: غير متاح — يلزم تفعيل خدمة الحضور المباشر الآمنة";
     if(!customers.length) customerList.appendChild(el("p","tv-profile-row","لا توجد حسابات زبائن مسجلة بعد."));
     customers.forEach(function(customer){
       var row=el("article","tv-profile-row","");
