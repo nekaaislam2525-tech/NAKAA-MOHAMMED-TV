@@ -438,3 +438,6 @@ header{position:relative;padding-top:58px}
 .tv-smart-suggestions{display:flex;flex-wrap:wrap;gap:8px}
 .tv-smart-chip,.tv-smart-action{border:1px solid #d7ad4c;border-radius:10px;padding:9px 12px;background:#17385c;color:#fff;font:inherit;margin:4px;cursor:pointer}
 .tv-smart-action{display:block;background:#d7ad4c;color:#071b3d;font-weight:bold}
+
+
+.tv-app-version{display:inline-flex;align-items:center;justify-content:center;margin-top:9px;padding:5px 12px;border:1px solid #d7ad4c;border-radius:999px;background:#0b2344;color:#f4cc69;font-size:12px;font-weight:bold;letter-spacing:.2px;direction:rtl}
