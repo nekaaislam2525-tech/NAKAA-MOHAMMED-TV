@@ -2,6 +2,8 @@ package com.nakaatv;
 
 import android.app.Activity;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
@@ -917,14 +919,28 @@ public class MainActivity extends Activity {
 
 
     public void openDirectMedia(final String mediaUrl) {
+        java.util.ArrayList<String> urls = new java.util.ArrayList<>();
+        urls.add(mediaUrl);
+        openDirectMediaList(urls);
+    }
+
+    public void openDirectMediaList(final java.util.ArrayList<String> mediaUrls) {
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 try {
-                    android.net.Uri uri = android.net.Uri.parse(mediaUrl);
-                    if (!"https".equalsIgnoreCase(uri.getScheme())) return;
-                    String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
-                    String mime = path.endsWith(".m3u8") ? MimeTypes.APPLICATION_M3U8
-                        : path.endsWith(".mpd") ? MimeTypes.APPLICATION_MPD : MimeTypes.VIDEO_MP4;
+                    final java.util.ArrayList<MediaItem> items = new java.util.ArrayList<>();
+                    for (String mediaUrl : mediaUrls) {
+                        android.net.Uri uri = android.net.Uri.parse(mediaUrl);
+                        if (!"https".equalsIgnoreCase(uri.getScheme())) continue;
+                        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
+                        String mime = path.endsWith(".m3u8") ? MimeTypes.APPLICATION_M3U8
+                            : path.endsWith(".mpd") ? MimeTypes.APPLICATION_MPD : MimeTypes.VIDEO_MP4;
+                        items.add(new MediaItem.Builder().setUri(uri).setMimeType(mime).build());
+                    }
+                    if (items.isEmpty()) {
+                        Toast.makeText(MainActivity.this, "لا توجد روابط بث صالحة.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     closeOfficialStream();
                     LinearLayout root = new LinearLayout(MainActivity.this);
                     root.setOrientation(LinearLayout.VERTICAL);
@@ -946,11 +962,24 @@ public class MainActivity extends Activity {
                     setContentView(root);
                     directPlayer = new ExoPlayer.Builder(MainActivity.this).build();
                     directPlayerView.setPlayer(directPlayer);
-                    MediaItem item = new MediaItem.Builder()
-                        .setUri(uri)
-                        .setMimeType(mime)
-                        .build();
-                    directPlayer.setMediaItem(item);
+                    directPlayer.addListener(new Player.Listener() {
+                        @Override public void onPlayerError(PlaybackException error) {
+                            int next = directPlayer.getCurrentMediaItemIndex() + 1;
+                            if (next < items.size()) {
+                                Toast.makeText(MainActivity.this,
+                                    "تعطل المصدر؛ جارٍ تجربة المصدر الاحتياطي " + (next + 1) + " من " + items.size(),
+                                    Toast.LENGTH_SHORT).show();
+                                directPlayer.seekToDefaultPosition(next);
+                                directPlayer.prepare();
+                                directPlayer.play();
+                            } else {
+                                Toast.makeText(MainActivity.this,
+                                    "تعذر تشغيل جميع المصادر المتاحة لهذه القناة.",
+                                    Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    });
+                    directPlayer.setMediaItems(items, 0, 0);
                     directPlayer.prepare();
                     directPlayer.play();
                 } catch (Exception exception) {
