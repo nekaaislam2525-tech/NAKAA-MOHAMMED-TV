@@ -432,6 +432,12 @@ public class SupabaseBridge {
             JSONObject result = new JSONObject(); result.put("ok", true); result.put("channels", channels);
             result.put("count", channels.length()); result.put("format", "provider_container_extension");
             return result.toString();
+        } catch (java.net.UnknownHostException exception) {
+            return error("تعذر العثور على عنوان خادم Xtream (DNS). تأكد من كتابة اسم النطاق والمنفذ كما أعطاك المزوّد، وجرّب شبكة أخرى. هذا الخطأ لا يعني أن كلمة المرور خاطئة.");
+        } catch (java.net.SocketTimeoutException exception) {
+            return error("انتهت مهلة الاتصال بخادم Xtream. قد يكون الخادم متوقفاً أو المنفذ مغلقاً؛ تحقق من رابط الخادم والمنفذ.");
+        } catch (java.net.ConnectException exception) {
+            return error("تعذر فتح اتصال بخادم Xtream. تحقق من المنفذ أو من أن الخادم يسمح بالاتصال من شبكتك.");
         } catch (Exception exception) {
             String message = exception.getMessage();
             return error(message == null ? "تعذر الاتصال بمزوّد Xtream. تحقق من الإنترنت ورابط الخادم." : "خطأ Xtream: " + message);
