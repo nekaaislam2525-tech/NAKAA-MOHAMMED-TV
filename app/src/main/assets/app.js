@@ -793,6 +793,9 @@
         openAccountTab(hasVerifiedSession() ? "profile" : "login");
         if (hasVerifiedSession()) refreshSessionAndCatalog();
       }
+      if(name==="matches" && window.NAKAA_TV_MATCHES && typeof window.NAKAA_TV_MATCHES.refresh==="function") {
+        window.NAKAA_TV_MATCHES.refresh();
+      }
       window.scrollTo(0,0);
     }
     views.forEach(function(item) {
