@@ -1092,9 +1092,15 @@
           var result;
           try {
             if (isDirectMediaUrl(selectedSource.stream_url)) {
-              var backupUrls = playableSources.filter(function (item) {
+              var directBackupSources = playableSources.filter(function (item) {
                 return isDirectMediaUrl(item.stream_url);
-              }).map(function (item) { return item.stream_url; });
+              });
+              directBackupSources.sort(function (left, right) {
+                if (left === selectedSource) return -1;
+                if (right === selectedSource) return 1;
+                return qualityRank(left) - qualityRank(right);
+              });
+              var backupUrls = directBackupSources.map(function (item) { return item.stream_url; });
               result = JSON.parse(window.AndroidSupabase.openStreams(JSON.stringify(backupUrls)));
             } else {
               result = JSON.parse(window.AndroidSupabase.openStream(selectedSource.stream_url));
