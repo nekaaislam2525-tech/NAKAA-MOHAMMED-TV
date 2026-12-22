@@ -431,7 +431,7 @@
     panels.sources.appendChild(el("p", "tv-muted", "أدخل بيانات اشتراكك القانوني من مزوّد الخدمة. لا يحفظ التطبيق كلمة المرور؛ تُستخدم فقط لجلب القنوات في هذه الجلسة."));
     var xtreamForm = el("form", "tv-form", "");
     function xtreamField(labelText, type, placeholder) { var label = el("label", "tv-field", ""); label.appendChild(el("span", "", labelText)); var input = document.createElement("input"); input.type = type; input.placeholder = placeholder; input.required = true; label.appendChild(input); xtreamForm.appendChild(label); return input; }
-    var xtreamServer = xtreamField("رابط الخادم HTTPS", "url", "https://provider.example:8443");
+    var xtreamServer = xtreamField("رابط الخادم HTTP أو HTTPS", "text", "http://provider.example:8080");
     var xtreamUser = xtreamField("اسم المستخدم", "text", "اسم المستخدم");
     var xtreamPass = xtreamField("كلمة المرور", "password", "كلمة المرور");
     var xtreamLoad = el("button", "tv-admin-button", "تحميل قنوات الاشتراك"); xtreamLoad.type = "button"; xtreamForm.appendChild(xtreamLoad); panels.sources.appendChild(xtreamForm);
@@ -1083,7 +1083,7 @@
     var personalChannels = [];
     try { personalChannels = JSON.parse(localStorage.getItem("nakaa_tv_personal_m3u_v1") || "[]"); } catch (e) { personalChannels = []; }
     if (!Array.isArray(personalChannels)) personalChannels = [];
-    personalChannels = personalChannels.filter(function(item) { return item && typeof item.url === "string" && /^https:\/\//i.test(item.url); }).slice(0,300);
+    personalChannels = personalChannels.filter(function(item) { return item && typeof item.url === "string" && /^https?:\/\//i.test(item.url); }).slice(0,300);
     personalChannels.forEach(function(item, index) {
       var categoryName = String(item.category || "قائمتي الخاصة").slice(0,80);
       var categoryId = "personal-m3u-" + categoryName.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g,"-");
@@ -1105,13 +1105,13 @@
     var plans = activeRows(data.plans, "code");
     var sourcesRestricted = data.sourcesRestricted === true;
     var sources = Array.isArray(data.sources) ? data.sources.filter(function (source) {
-      return source && source.active === true && typeof source.stream_url === "string" && /^https:\/\//i.test(source.stream_url);
+      return source && source.active === true && typeof source.stream_url === "string" && /^https?:\/\//i.test(source.stream_url);
     }) : [];
     // Only treat direct media files as playable. Official website pages are not live stream URLs.
     function isDirectMediaUrl(value) {
       try {
         var parsed = new URL(value);
-        if (parsed.protocol !== "https:") return false;
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
         var path = parsed.pathname.toLowerCase();
         var hint = ((parsed.searchParams.get("format") || "") + " " +
           (parsed.searchParams.get("type") || "") + " " +
