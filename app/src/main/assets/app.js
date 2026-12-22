@@ -1057,7 +1057,7 @@
         var hint = ((parsed.searchParams.get("format") || "") + " " +
           (parsed.searchParams.get("type") || "") + " " +
           (parsed.searchParams.get("mime") || "")).toLowerCase();
-        return /\\.(m3u8|mpd|mp4|webm)$/i.test(path) ||
+        return /\.(m3u8|mpd|mp4|webm)$/i.test(path) ||
           hint.includes("m3u8") || hint.includes("mpegurl") || hint.includes("hls") ||
           hint.includes("dash") || hint.includes("mp4") || hint.includes("webm") ||
           hint.includes("video/");
