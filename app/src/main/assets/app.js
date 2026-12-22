@@ -1666,6 +1666,7 @@
       var visible = matches.filter(function(match) {
         var live = isLive(match), finished = isFinished(match);
         if (activeFilter === "live" && !live) return false;
+        if (activeFilter === "upcoming" && matchStatus(match) !== "upcoming") return false;
         if (activeFilter === "finished" && !finished) return false;
         var text = [teamName(match.home_team || match.home || match.homeTeam),
           teamName(match.away_team || match.away || match.awayTeam), leagueName(match),
