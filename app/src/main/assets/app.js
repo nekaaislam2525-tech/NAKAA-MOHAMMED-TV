@@ -320,7 +320,26 @@
     }
     var personalList = el("div", "", ""); panels.sources.appendChild(personalList);
     function savePersonalChannels(channels) {
-      try { localStorage.setItem("nakaa_tv_personal_m3u_v1", JSON.stringify(channels || [])); } catch (e) {}
+      var safeChannels = Array.isArray(channels) ? channels.slice(0,300) : [];
+      try { localStorage.setItem("nakaa_tv_personal_m3u_v1", JSON.stringify(safeChannels)); } catch (e) {}
+      try {
+        if (window.AndroidSupabase && typeof window.AndroidSupabase.savePersonalChannels === "function") {
+          var saved = JSON.parse(window.AndroidSupabase.savePersonalChannels(JSON.stringify(safeChannels)));
+          if (!saved.ok) personalStatus.textContent = saved.error || "تعذر حفظ الروابط بشكل دائم.";
+        }
+      } catch (e) { personalStatus.textContent = "تعذر حفظ الروابط بشكل دائم على الهاتف."; }
+    }
+    function restorePersonalChannels() {
+      try {
+        if (window.AndroidSupabase && typeof window.AndroidSupabase.getPersonalChannels === "function") {
+          var restored = JSON.parse(window.AndroidSupabase.getPersonalChannels());
+          if (restored.ok && Array.isArray(restored.channels)) {
+            try { localStorage.setItem("nakaa_tv_personal_m3u_v1", JSON.stringify(restored.channels)); } catch (e) {}
+            return restored.channels;
+          }
+        }
+      } catch (e) {}
+      try { return JSON.parse(localStorage.getItem("nakaa_tv_personal_m3u_v1") || "[]"); } catch (e) { return []; }
     }
     personalFile.addEventListener("change", function() {
       var file = personalFile.files && personalFile.files[0]; if (!file) return;
@@ -386,6 +405,23 @@
       personalLoad.disabled = false;
     });
 
+    var restoredChannels = restorePersonalChannels();
+    if (Array.isArray(restoredChannels) && restoredChannels.length) {
+      restoredChannels.forEach(function(channel) {
+        if (!channel || typeof channel.url !== "string") return;
+        var row = el("article", "card", "");
+        addPersonalChannelLogo(row, channel.logo);
+        row.appendChild(el("strong", "", channel.name || "قناة محفوظة"));
+        row.appendChild(el("p", "tv-muted", "رابط محفوظ على هذا الهاتف"));
+        var playSaved = el("button", "tv-admin-button", "مشاهدة"); playSaved.type = "button";
+        playSaved.addEventListener("click", function() {
+          try { var opened = JSON.parse(window.AndroidSupabase.openStreams(JSON.stringify([channel.url]))); personalStatus.textContent = opened.ok ? "جارٍ فتح القناة في المشغّل الداخلي." : (opened.error || "تعذر تشغيل القناة."); }
+          catch (e) { personalStatus.textContent = "تعذر تشغيل الرابط المحفوظ."; }
+        });
+        row.appendChild(playSaved); personalList.appendChild(row);
+      });
+      personalStatus.textContent = "تمت استعادة " + restoredChannels.length + " قناة محفوظة.";
+    }
     var xtreamTitle = el("h3", "", "اشتراك Xtream الخاص بي"); panels.sources.appendChild(xtreamTitle);
     panels.sources.appendChild(el("p", "tv-muted", "أدخل بيانات اشتراكك القانوني من مزوّد الخدمة. لا يحفظ التطبيق كلمة المرور؛ تُستخدم فقط لجلب القنوات في هذه الجلسة."));
     var xtreamForm = el("form", "tv-form", "");
@@ -405,6 +441,9 @@
       xtreamLoad.disabled = true; xtreamLoad.textContent = "جارٍ الاتصال..."; personalStatus.textContent = "جارٍ الاتصال بمزوّد الاشتراك..."; clear(personalList);
       try {
         var server = xtreamServer.value.trim().replace(/\/player_api\.php\/?$/i, "").replace(/\/$/, "");
+        if (/^http:\/\//i.test(server) && !window.confirm("تنبيه أمني: خادم Xtream يستخدم اتصالاً غير مشفّر. قد يتمكن الآخرون على الشبكة من رؤية بيانات الاشتراك. هل تريد المتابعة؟")) {
+          personalStatus.textContent = "تم إلغاء الاتصال لحماية بياناتك."; return;
+        }
         var xtream = JSON.parse(window.AndroidSupabase.loadPersonalXtream(server, xtreamUser.value.trim(), xtreamPass.value));
         if (!xtream.ok) personalStatus.textContent = xtream.error || "تعذر تحميل اشتراك Xtream.";
         else if (!Array.isArray(xtream.channels) || !xtream.channels.length) personalStatus.textContent = "اتصل الخادم لكن لم يُرجع قنوات مباشرة.";
