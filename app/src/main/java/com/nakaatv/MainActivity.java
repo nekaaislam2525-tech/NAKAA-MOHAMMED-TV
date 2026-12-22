@@ -932,13 +932,15 @@ public class MainActivity extends Activity {
                     final java.util.ArrayList<MediaItem> items = new java.util.ArrayList<>();
                     for (String mediaUrl : mediaUrls) {
                         android.net.Uri uri = android.net.Uri.parse(mediaUrl);
-                        if (!"https".equalsIgnoreCase(uri.getScheme())) continue;
+                        if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme())) continue;
                         String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
                         String hint = (uri.getQueryParameter("format") + " " +
                             uri.getQueryParameter("type") + " " + uri.getQueryParameter("mime"))
                             .toLowerCase(java.util.Locale.ROOT);
                         String mime;
-                        if (path.endsWith(".m3u8") || hint.contains("m3u8") ||
+                        if (path.endsWith(".ts")) {
+                            mime = MimeTypes.VIDEO_MP2T;
+                        } else if (path.endsWith(".m3u8") || hint.contains("m3u8") ||
                             hint.contains("mpegurl") || hint.contains("hls")) {
                             mime = MimeTypes.APPLICATION_M3U8;
                         } else if (path.endsWith(".mpd") || hint.contains("dash") ||
