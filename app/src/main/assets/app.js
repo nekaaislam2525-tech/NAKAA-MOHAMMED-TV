@@ -257,8 +257,29 @@
     var personalUrl = document.createElement("input"); personalUrl.type = "url"; personalUrl.placeholder = "https://example.com/my-playlist.m3u"; personalUrl.required = true;
     personalLabel.appendChild(personalUrl); personalForm.appendChild(personalLabel);
     var personalLoad = el("button", "tv-admin-button", "تحميل قائمتي"); personalLoad.type = "submit"; personalForm.appendChild(personalLoad);
+    var personalRestore = el("button", "tv-admin-button", "إعادة تحميل آخر قائمة"); personalRestore.type = "button"; personalRestore.disabled = true; personalForm.appendChild(personalRestore);
+    var personalClear = el("button", "tv-logout", "حذف رابط قائمتي المحفوظ"); personalClear.type = "button"; personalForm.appendChild(personalClear);
     panels.sources.appendChild(personalForm);
     var personalStatus = el("p", "tv-offline", "القائمة الشخصية غير محمّلة."); panels.sources.appendChild(personalStatus);
+    try {
+      if (hasVerifiedSession() && typeof window.AndroidSupabase === "object") {
+        personalUrl.value = window.AndroidSupabase.getPersonalM3uUrl() || "";
+        personalRestore.disabled = !personalUrl.value;
+      }
+    } catch (restoreError) { personalStatus.textContent = "تعذر استعادة رابط القائمة المحفوظ."; }
+    personalRestore.addEventListener("click", function() {
+      if (!personalUrl.value) return;
+      if (typeof personalForm.requestSubmit === "function") personalForm.requestSubmit();
+      else personalLoad.click();
+    });
+    personalClear.addEventListener("click", function() {
+      if (typeof window.AndroidSupabase !== "object") return;
+      try {
+        var cleared = JSON.parse(window.AndroidSupabase.clearPersonalM3uUrl());
+        if (cleared.ok) { personalUrl.value = ""; personalRestore.disabled = true; personalStatus.textContent = "تم حذف رابط القائمة المحفوظ من هذا الحساب."; clear(personalList); }
+        else personalStatus.textContent = cleared.error || "تعذر حذف الرابط.";
+      } catch (clearError) { personalStatus.textContent = "تعذر حذف الرابط المحفوظ."; }
+    });
     var personalList = el("div", "", ""); panels.sources.appendChild(personalList);
     personalForm.addEventListener("submit", function(event) {
       event.preventDefault();
@@ -269,7 +290,8 @@
         var loaded = JSON.parse(window.AndroidSupabase.loadPersonalM3u(personalUrl.value.trim()));
         if (!loaded.ok) personalStatus.textContent = loaded.error || "تعذر تحميل القائمة.";
         else {
-          personalStatus.textContent = "تم تحميل " + loaded.count + " قناة على هذا الهاتف. اختر قناة للمشاهدة.";
+          personalStatus.textContent = "تم تحميل " + loaded.count + " قناة على هذا الهاتف. حُفظ رابط القائمة لهذا الحساب لاستعادتها لاحقاً.";
+          personalRestore.disabled = false;
           loaded.channels.forEach(function(channel) {
             var row = el("article", "card", ""); row.appendChild(el("strong", "", channel.name || "قناة"));
             row.appendChild(el("p", "tv-muted", "الجودة: " + (channel.quality || "تلقائي")));
