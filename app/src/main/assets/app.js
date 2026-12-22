@@ -1866,7 +1866,7 @@
     } catch (cacheError) {}
     loadMatches(false);
     timer = window.setInterval(function() {
-      if (!document.hidden) loadMatches(false);
+      if (!document.hidden && !root.hidden) loadMatches(false);
     }, 60000);
   }
 
