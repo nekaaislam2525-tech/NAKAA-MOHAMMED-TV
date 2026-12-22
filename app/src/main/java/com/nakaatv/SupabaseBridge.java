@@ -376,8 +376,8 @@ public class SupabaseBridge {
             String base = normalizeUrl(server);
             android.net.Uri baseUri = android.net.Uri.parse(base);
             String scheme = baseUri.getScheme();
-            if (baseUri.getHost() == null || !("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme)))
-                return error("أدخل عنوان خادم صحيحاً يبدأ بـ HTTPS أو HTTP.");
+            if (!"https".equalsIgnoreCase(scheme) || baseUri.getHost() == null)
+                return error("رابط Xtream يجب أن يبدأ بـ HTTPS لحماية اسم المستخدم وكلمة المرور.");
             if (username == null || username.trim().length() == 0 || password == null || password.length() == 0)
                 return error("أدخل اسم المستخدم وكلمة المرور.");
             String query = "/player_api.php?username=" + java.net.URLEncoder.encode(username.trim(), "UTF-8")
@@ -393,8 +393,8 @@ public class SupabaseBridge {
                 if (detail.length() > 160) detail = detail.substring(0,160);
                 return error("خادم Xtream ردّ برمز HTTP " + code + (detail.length() > 0 ? ": " + detail : ""));
             }
-            if (!scheme.equalsIgnoreCase(connection.getURL().getProtocol()))
-                return error("رفض التطبيق تحويل الاتصال بين HTTP وHTTPS لحماية بيانات الاشتراك.");
+            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol()))
+                return error("رفض التطبيق تحويل الاتصال إلى اتصال غير آمن.");
             String response = readResponse(connection.getInputStream()).trim();
             if (response.length() == 0) return error("الخادم أعاد استجابة فارغة. تحقق من بيانات الاشتراك.");
             JSONArray raw;
@@ -663,7 +663,7 @@ public class SupabaseBridge {
     }
 
     private boolean isDirectMediaUri(android.net.Uri uri) {
-        if (uri == null || uri.getHost() == null || !("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) return false;
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) return false;
         String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
         String hint = (uri.getQueryParameter("format") + " " +
             uri.getQueryParameter("type") + " " + uri.getQueryParameter("mime"))
