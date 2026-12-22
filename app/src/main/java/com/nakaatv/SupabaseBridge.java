@@ -143,6 +143,37 @@ public class SupabaseBridge {
     }
 
     @JavascriptInterface
+    public String loadPersonalM3u(String playlistUrl) {
+        HttpURLConnection connection = null;
+        try {
+            android.net.Uri uri = android.net.Uri.parse(playlistUrl == null ? "" : playlistUrl.trim());
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) return error("رابط القائمة يجب أن يبدأ بـ HTTPS.");
+            connection = (HttpURLConnection) new URL(uri.toString()).openConnection();
+            connection.setConnectTimeout(12000); connection.setReadTimeout(20000); connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "NAKAA-MOHAMMED-TV-Android");
+            int code = connection.getResponseCode();
+            if (code != 200) return error("تعذر تحميل القائمة (HTTP " + code + ").");
+            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) return error("تم رفض تحويل القائمة إلى اتصال غير آمن.");
+            JSONArray entries = new JSONArray(); String line, extInfo = "", channelName = ""; int bytes = 0;
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                while ((line = reader.readLine()) != null) {
+                    bytes += line.length(); if (bytes > 2 * 1024 * 1024) throw new Exception("حجم القائمة أكبر من 2 ميغابايت.");
+                    line = line.trim();
+                    if (line.startsWith("#EXTINF")) { extInfo = line; int comma = line.lastIndexOf(','); channelName = comma >= 0 ? line.substring(comma + 1).trim() : "قناة"; if (channelName.length() == 0) channelName = "قناة"; }
+                    else if (line.startsWith("https://") && channelName.length() > 0) {
+                        android.net.Uri stream = android.net.Uri.parse(line); if (stream.getHost() == null) { channelName = ""; extInfo = ""; continue; }
+                        JSONObject item = new JSONObject(); item.put("name", channelName.substring(0, Math.min(120, channelName.length())));
+                        item.put("quality", normalizeM3uQuality(extInfo)); item.put("url", line); entries.put(item); channelName = ""; extInfo = "";
+                        if (entries.length() >= 300) break;
+                    } else if (line.length() > 0 && !line.startsWith("#")) { channelName = ""; extInfo = ""; }
+                }
+            }
+            if (entries.length() == 0) return error("لم نعثر على قنوات بروابط HTTPS صالحة.");
+            JSONObject result = new JSONObject(); result.put("ok", true); result.put("channels", entries); result.put("count", entries.length()); return result.toString();
+        } catch (Exception exception) { return error(exception.getMessage()); }
+        finally { if (connection != null) connection.disconnect(); }
+    }
+    @JavascriptInterface
     public String adminImportM3u(String playlistUrl, String defaultCategory) {
         if (!isAdmin()) return error("استيراد IPTV متاح للمسؤول فقط.");
         HttpURLConnection connection = null;
