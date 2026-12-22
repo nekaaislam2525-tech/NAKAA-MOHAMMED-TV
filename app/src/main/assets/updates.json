@@ -1,5 +1,5 @@
 {
-  "version": "1.2.4",
+  "version": "1.2.5",
   "files": [
     {
       "name": "index.html",
@@ -13,8 +13,8 @@
     },
     {
       "name": "app.js",
-      "url": "https://api.github.com/repos/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/contents/app/src/main/assets/app.js?ref=36e57e06d54f61a625db9f5b38874f4c4510f514",
-      "gitBlobSha1": "ff2ebdeaa9c373bca74ec811ea5470d6e9b3dda7"
+      "url": "https://api.github.com/repos/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/contents/app/src/main/assets/app.js?ref=8dc3852c9937701645f902acb19b534180dec15d",
+      "gitBlobSha1": "834e4fc037a8bf7f626cbb2abe1f48caa0baa651"
     }
   ]
 }
