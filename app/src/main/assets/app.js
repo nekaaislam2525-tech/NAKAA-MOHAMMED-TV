@@ -123,6 +123,7 @@
                 ? "تم إنشاء الحساب وحفظ بياناتك بنجاح."
                 : "تم إنشاء الحساب. افتح بريدك لتأكيد التسجيل، ثم سجّل الدخول لعرض بياناتك.");
         refreshSessionAndCatalog();
+        if (action === "تسجيل الدخول" && hasVerifiedSession() && window.NAKAA_TV_NAV) window.NAKAA_TV_NAV.show("home");
       } catch (error) {
         box.firstChild.textContent = "تعذر قراءة استجابة المصادقة.";
       }
@@ -876,7 +877,7 @@
     form.addEventListener("submit",function(e){e.preventDefault();credentials={server:document.getElementById("tv-vod-server").value.trim().replace(/\/$/,""),user:document.getElementById("tv-vod-user").value.trim(),pass:document.getElementById("tv-vod-pass").value};refresh(true);});
     var refreshButton=document.getElementById("tv-vod-refresh");if(refreshButton)refreshButton.addEventListener("click",function(){refresh(true);});
     document.querySelectorAll("[data-vod-filter]").forEach(function(button){button.addEventListener("click",function(){filter=button.getAttribute("data-vod-filter");document.querySelectorAll("[data-vod-filter]").forEach(function(x){x.setAttribute("aria-pressed",String(x===button));});render();});});
-    window.NAKAA_TV_VOD={refreshIfNeeded:function(){if(loadedAt&&Date.now()-loadedAt<86400000)return;status.textContent="أدخل بيانات مزوّد Xtream للتحديث؛ كلمة المرور لا تُحفظ.";},refresh:function(){refresh(true);}};
+    window.NAKAA_TV_VOD={refreshIfNeeded:function(){if(loadedAt&&Date.now()-loadedAt<86400000)return;if(credentials){refresh(false);return;}status.textContent="أدخل بيانات مزوّد Xtream للتحديث؛ كلمة المرور لا تُحفظ.";},refresh:function(){refresh(true);}};
   }
   function setupMainNavigation(main) {
     if (!main || document.getElementById("tv-main-navigation")) return;
