@@ -3,17 +3,17 @@
   "files": [
     {
       "name": "index.html",
-      "url": "https://api.github.com/repos/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/contents/app/src/main/assets/index.html?ref=main",
+      "url": "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/index.html",
       "gitBlobSha1": "bdca9264a4e8bbcac1b7c24662f8dd0b512a201c"
     },
     {
       "name": "app.js",
-      "url": "https://api.github.com/repos/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/contents/app/src/main/assets/app.js?ref=main",
+      "url": "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/app.js",
       "gitBlobSha1": "61d27ead76682da08293f94900c7bf9fe8d28d25"
     },
     {
       "name": "app.css",
-      "url": "https://api.github.com/repos/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/contents/app/src/main/assets/app.css?ref=main",
+      "url": "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/app.css",
       "gitBlobSha1": "f2ab38d79db68c6a0f34f4515c0febf80915d4f6"
     }
   ]
