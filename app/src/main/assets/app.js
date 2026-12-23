@@ -1010,7 +1010,6 @@
 
   function renderLogo(channel) {
     var placeholder = el("span", "tv-logo-placeholder", "📺");
-    if (!hasVerifiedSession()) return placeholder;
     if (
       typeof channel.logo_url !== "string" ||
       !/^https:\/\//i.test(channel.logo_url)
