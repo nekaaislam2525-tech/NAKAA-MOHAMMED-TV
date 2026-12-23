@@ -2009,7 +2009,7 @@
     if (closeDetails) closeDetails.addEventListener("click", function() { details.hidden = true; });
     window.NAKAA_TV_MATCHES = { refresh: function() { loadMatches(false); } };
     try {
-      var cached = JSON.parse(localStorage.getItem("nm_tv_match_cache_v1") || "{}");
+      var cached = JSON.parse(localStorage.getItem(cacheKey()) || "{}");
       if (Array.isArray(cached.matches)) { matches = cached.matches; renderMatches(); setStatus("نعرض آخر نتائج محفوظة، جارٍ التحقق من التحديث..."); }
     } catch (cacheError) {}
     loadMatches(false);
