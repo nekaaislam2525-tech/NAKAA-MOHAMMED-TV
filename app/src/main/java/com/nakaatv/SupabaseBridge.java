@@ -444,6 +444,56 @@ public class SupabaseBridge {
         } finally { if (connection != null) connection.disconnect(); }
     }
     @JavascriptInterface
+    public String loadPersonalXtreamVod(String server, String username, String password) {
+        try {
+            String base=normalizeUrl(server); android.net.Uri uri=android.net.Uri.parse(base);
+            if(uri.getHost()==null||!("http".equalsIgnoreCase(uri.getScheme())||"https".equalsIgnoreCase(uri.getScheme())))return error("رابط خادم Xtream غير صالح.");
+            if(username==null||username.trim().isEmpty()||password==null||password.isEmpty())return error("أدخل بيانات الاشتراك.");
+            String auth="username="+java.net.URLEncoder.encode(username.trim(),"UTF-8")+"&password="+java.net.URLEncoder.encode(password,"UTF-8");
+            JSONArray movieRows=fetchXtreamArray(base+"/player_api.php?"+auth+"&action=get_vod_streams");
+            JSONArray seriesRows=fetchXtreamArray(base+"/player_api.php?"+auth+"&action=get_series");
+            JSONArray movies=new JSONArray(),series=new JSONArray();
+            for(int i=0;i<movieRows.length()&&movies.length()<500;i++){JSONObject x=movieRows.optJSONObject(i);if(x==null)continue;String id=x.optString("stream_id","");if(!id.matches("[0-9]+"))continue;String ext=x.optString("container_extension","mp4").toLowerCase(java.util.Locale.ROOT);if(!ext.matches("mp4|mkv|avi|m3u8"))ext="mp4";movies.put(new JSONObject().put("id",id).put("name",x.optString("name","فيلم")).put("category",x.optString("category_name","أفلام")).put("logo",x.optString("stream_icon","")).put("extension",ext));}
+            for(int i=0;i<seriesRows.length()&&series.length()<300;i++){JSONObject x=seriesRows.optJSONObject(i);if(x==null)continue;String id=x.optString("series_id",x.optString("id",""));if(!id.matches("[0-9]+"))continue;series.put(new JSONObject().put("id",id).put("name",x.optString("name","مسلسل")).put("category",x.optString("category_name","مسلسلات")).put("logo",x.optString("cover",x.optString("cover_big",""))));}
+            return new JSONObject().put("ok",true).put("movies",movies).put("series",series).toString();
+        }catch(Exception e){return error("تعذر تحميل محتوى Xtream: "+e.getMessage());}
+    }
+
+    @JavascriptInterface
+    public String loadPersonalXtreamSeriesInfo(String server,String username,String password,String seriesId){
+        try{
+            if(seriesId==null||!seriesId.matches("[0-9]+"))return error("معرّف المسلسل غير صالح.");
+            String base=normalizeUrl(server),auth="username="+java.net.URLEncoder.encode(username.trim(),"UTF-8")+"&password="+java.net.URLEncoder.encode(password,"UTF-8");
+            URL url=new URL(base+"/player_api.php?"+auth+"&action=get_series_info&series_id="+seriesId);
+            HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setConnectTimeout(15000);c.setReadTimeout(25000);
+            int code=c.getResponseCode();String body=readResponse(code>=400?c.getErrorStream():c.getInputStream());c.disconnect();
+            if(code<200||code>=300)return error("تعذر تحميل الحلقات (HTTP "+code+").");
+            JSONObject data=new JSONObject(body);JSONArray groups=data.optJSONArray("episodes"),out=new JSONArray();
+            String u=android.net.Uri.encode(username.trim()),p=android.net.Uri.encode(password);
+            if(groups!=null)for(int i=0;i<groups.length()&&out.length()<300;i++){Object value=groups.opt(i);JSONArray rows=value instanceof JSONArray?(JSONArray)value:new JSONArray().put(value);for(int k=0;k<rows.length()&&out.length()<300;k++){JSONObject ep=rows.optJSONObject(k);if(ep==null)continue;String id=ep.optString("id","");if(!id.matches("[0-9]+"))continue;String ext=ep.optString("container_extension","mp4").toLowerCase(java.util.Locale.ROOT);if(!ext.matches("mp4|mkv|avi|m3u8"))ext="mp4";out.put(new JSONObject().put("id",id).put("name",ep.optString("title",ep.optString("name","حلقة"))).put("url",base+"/series/"+u+"/"+p+"/"+id+"."+ext));}}
+            return new JSONObject().put("ok",true).put("episodes",out).toString();
+        }catch(Exception e){return error("تعذر جلب حلقات المسلسل: "+e.getMessage());}
+    }
+
+    @JavascriptInterface
+    public String buildPersonalXtreamVodUrl(String server,String username,String password,String streamId,String extension,String type){
+        try{
+            if(streamId==null||!streamId.matches("[0-9]+"))return error("معرّف الفيلم غير صالح.");
+            String base=normalizeUrl(server);android.net.Uri uri=android.net.Uri.parse(base);
+            if(uri.getHost()==null||!("http".equalsIgnoreCase(uri.getScheme())||"https".equalsIgnoreCase(uri.getScheme())))return error("رابط الخادم غير صالح.");
+            String ext=extension==null?"mp4":extension.toLowerCase(java.util.Locale.ROOT);if(!ext.matches("mp4|mkv|avi|m3u8"))ext="mp4";
+            String url=base+"/movie/"+android.net.Uri.encode(username.trim())+"/"+android.net.Uri.encode(password)+"/"+streamId+"."+ext;
+            return new JSONObject().put("ok",true).put("url",url).toString();
+        }catch(Exception e){return error(e.getMessage());}
+    }
+
+    private JSONArray fetchXtreamArray(String address)throws Exception{
+        HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("Accept","application/json");
+        int code=c.getResponseCode();String body=readResponse(code>=400?c.getErrorStream():c.getInputStream());c.disconnect();
+        if(code<200||code>=300)throw new Exception("HTTP "+code);return new JSONArray(body);
+    }
+
+    @JavascriptInterface
     public String adminImportM3u(String playlistUrl, String defaultCategory) {
         if (!isAdmin()) return error("استيراد IPTV متاح للمسؤول فقط.");
         HttpURLConnection connection = null;
