@@ -849,7 +849,7 @@
         answer.textContent = "افتح «حسابي» ثم «قائمتي الخاصة» وأدخل عنوان خادم مزوّدك واسم المستخدم وكلمة المرور. استخدم بيانات اشتراك تملكه. لا تشارك كلمة المرور مع أحد.";
         answer.appendChild(el("button","tv-smart-action","فتح حسابي")); answer.lastChild.addEventListener("click",function(){openView("account");});
       } else if (/تحديث|update|زر/.test(t)) {
-        answer.textContent = "التطبيق يفحص ملفات الواجهة تلقائياً عند التشغيل. للتحديث اليدوي افتح إعدادات التطبيق واضغط «تحديث محتوى التطبيق». يجب توفر الإنترنت. هذا التحديث لا يثبت APK جديداً ولا يغيّر حساباتك.";
+        answer.textContent = "من إعدادات التطبيق يمكنك تحديث ملفات الواجهة أو فتح صفحة تنزيل APK الرسمي. تحديث ملفات الواجهة لا يثبت APK جديداً؛ يجب تنزيل الإصدار الرسمي وتثبيته بشكل منفصل.";
         var settings = document.getElementById("tv-settings-open"); if(settings){var b=el("button","tv-smart-action","فتح الإعدادات");b.addEventListener("click",function(){settings.click();});answer.appendChild(b);}
       } else if (/لا تعمل|لا يشتغل|خطأ|بث|تشغيل|تقطيع|رابط/.test(t)) {
         answer.textContent = "جرّب التأكد من الإنترنت، ثم اختبر الرابط في مزوّدك. روابط HTTPS وM3U8 الصالحة تعمل حسب دعم المصدر والمنطقة. إذا ظهر خطأ DNS فتأكد من كتابة عنوان الخادم كاملاً، وإذا ظهر 403 أو 404 فقد يكون الرابط منتهياً أو غير مصرح به.";
@@ -2029,7 +2029,7 @@
     function setUpdateBusy(busy){
       if(!update)return;
       update.disabled=!!busy;
-      update.textContent=busy?"⏳ جارٍ فحص التحديث...":"⬇ تحديث محتوى التطبيق";
+      update.textContent=busy?"⏳ جارٍ فحص ملفات الواجهة...":"⬇ تحديث ملفات الواجهة";
       update.setAttribute("aria-busy",String(!!busy));
     }
     open.addEventListener("click",function(){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"start"});});
@@ -2037,7 +2037,7 @@
     if(update)update.addEventListener("click",function(){
       if(update.disabled)return;
       setUpdateBusy(true);
-      showStatus("بدأ فحص التحديث. يرجى الانتظار...");
+      showStatus("بدأ فحص ملفات الواجهة. يرجى الانتظار...");
       try {
         if(window.AndroidApp && typeof window.AndroidApp.checkForUpdates==="function") {
           window.AndroidApp.checkForUpdates();
@@ -2055,6 +2055,15 @@
         window.__nakaUpdateTimer=null;
         setUpdateBusy(false);
         showStatus("تعذر بدء التحديث: "+(error&&error.message?error.message:"خطأ غير معروف"));
+      }
+    });
+    var apkUpdate=document.getElementById("tv-settings-apk-update");
+    if(apkUpdate)apkUpdate.addEventListener("click",function(){
+      showStatus("جارٍ فتح صفحة الإصدارات الرسمية...");
+      if(window.AndroidApp&&typeof window.AndroidApp.openLatestRelease==="function"){
+        window.AndroidApp.openLatestRelease();
+      }else{
+        window.location.href="https://github.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/releases/latest";
       }
     });
     var contact=document.getElementById("tv-settings-contact");
@@ -2104,20 +2113,21 @@
   setupMainNavigation(document.querySelector("main"));
   window.NAKAA_TV_UI = {
     setAppVersion: function (version) { var badge=document.getElementById("tv-app-version"); if(badge) badge.textContent="الإصدار "+(version||"غير معروف"); },
-    setUpdateNotice: function (available, latest, installed) {
+    setUpdateNotice: function (available, latest, installed, requiresReinstall) {
       var notice = document.getElementById("tv-update-notice");
       var message = document.getElementById("tv-update-notice-text");
       if (!notice || !message) return;
       notice.hidden = !available;
       if (available) {
-        message.textContent = "يتوفر تحديث جديد لمحتوى التطبيق، الإصدار " + latest +
+        message.textContent = "يتوفر إصدار APK رسمي جديد، الإصدار " + latest +
           ". إصدار التطبيق المثبت " + installed +
-          ". افتح الإعدادات واضغط «تحديث محتوى التطبيق».";
+          ". افتح الإعدادات واضغط «تنزيل إصدار APK الرسمي»." +
+          (requiresReinstall ? " هذه أول نسخة بمفتاح توقيع جديد؛ أزل النسخة القديمة قبل التثبيت، وقد تفقد البيانات المحفوظة محلياً." : "");
       } else {
         message.textContent = "";
       }
     },
-    setUpdateStatus: function(message, success) {
+    setUpdateStatus: function(message) {
       if(window.__nakaUpdateTimer){window.clearTimeout(window.__nakaUpdateTimer);window.__nakaUpdateTimer=null;}
       var status = document.getElementById("tv-settings-status");
       var button = document.getElementById("tv-settings-update");
@@ -2125,11 +2135,7 @@
       if(button) {
         button.disabled = false;
         button.removeAttribute("aria-busy");
-        button.textContent = "⬇ تحديث محتوى التطبيق";
-      }
-      if(success) {
-        var notice=document.getElementById("tv-update-notice");
-        if(notice) notice.hidden=true;
+        button.textContent = "⬇ تحديث ملفات الواجهة";
       }
     },
     renderCatalog: renderCatalog,

@@ -68,7 +68,9 @@ public class MainActivity extends Activity {
     private volatile boolean autoUpdateRunning = false;
     private long lastAutoUpdateCheck = 0L;
     private static final String UPDATE_MANIFEST =
-        "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json?v=1.2.6";
+        "https://raw.githubusercontent.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/main/app/src/main/assets/updates.json?v=1.4.1";
+    private static final String LATEST_RELEASE_API =
+        "https://api.github.com/repos/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/releases/latest";
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -79,12 +81,7 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(true);
-        web.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                view.evaluateJavascript("window.AndroidApp && window.AndroidApp.checkAppVersion && window.AndroidApp.checkAppVersion();", null);
-            }
-        });
+        web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(
             new SupabaseBridge(this, BuildConfig.SUPABASE_URL,
@@ -136,12 +133,12 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
                             if (changed) {
-                                Toast.makeText(MainActivity.this, "تم تحديث ملفات التطبيق. جارٍ إعادة التحميل...", Toast.LENGTH_LONG).show();
+                                Toast.makeText(MainActivity.this, "تم تحديث ملفات الواجهة. جارٍ إعادة التحميل...", Toast.LENGTH_LONG).show();
                                 loadLocalApp(appDir);
                             } else {
                                 if (web != null) web.evaluateJavascript(
-                                    "window.NAKAA_TV_UI && window.NAKAA_TV_UI.setUpdateStatus('التطبيق محدّث بالفعل؛ لا توجد ملفات جديدة.', true);", null);
-                                Toast.makeText(MainActivity.this, "التطبيق محدّث بالفعل", Toast.LENGTH_SHORT).show();
+                                    "window.NAKAA_TV_UI && window.NAKAA_TV_UI.setUpdateStatus('ملفات الواجهة محدّثة بالفعل؛ لا توجد ملفات جديدة.', true);", null);
+                                Toast.makeText(MainActivity.this, "ملفات الواجهة محدّثة بالفعل", Toast.LENGTH_SHORT).show();
                             }
                         }
                     });
@@ -153,7 +150,7 @@ public class MainActivity extends Activity {
                             if (web != null) web.evaluateJavascript(
                                 "window.NAKAA_TV_UI && window.NAKAA_TV_UI.setUpdateStatus(" +
                                 JSONObject.quote(message) + ", false);", null);
-                            new AlertDialog.Builder(MainActivity.this).setTitle("تعذر تحديث التطبيق")
+                            new AlertDialog.Builder(MainActivity.this).setTitle("تعذر تحديث ملفات الواجهة")
                                 .setMessage(message).setPositiveButton("إعادة المحاولة", new DialogInterface.OnClickListener() {
                                     @Override public void onClick(DialogInterface dialog, int which) { checkForUpdates(); }
                                 }).setNegativeButton("إغلاق", null).show();
@@ -172,15 +169,28 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    JSONObject manifest = new JSONObject(new String(download(UPDATE_MANIFEST), "UTF-8"));
-                    final String latest = manifest.optString("version", BuildConfig.VERSION_NAME);
+                    JSONObject release = new JSONObject(new String(download(LATEST_RELEASE_API), "UTF-8"));
+                    String tag = release.optString("tag_name", "").replaceFirst("^[vV]", "");
+                    JSONArray assets = release.optJSONArray("assets");
+                    boolean hasApk = false;
+                    if (assets != null) {
+                        for (int i = 0; i < assets.length(); i++) {
+                            if (assets.getJSONObject(i).optString("name").toLowerCase().endsWith(".apk")) {
+                                hasApk = true;
+                                break;
+                            }
+                        }
+                    }
+                    final String latest = hasApk && tag.length() > 0 ? tag : BuildConfig.VERSION_NAME;
                     final String installed = BuildConfig.VERSION_NAME;
-                    final boolean available = compareVersions(latest, installed) > 0;
+                    final boolean available = hasApk && compareVersions(latest, installed) > 0;
+                    final boolean requiresReinstall = BuildConfig.VERSION_CODE < 1000000;
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
                             if (web != null) web.evaluateJavascript(
                                 "window.NAKAA_TV_UI && window.NAKAA_TV_UI.setUpdateNotice("
-                                + available + "," + JSONObject.quote(latest) + "," + JSONObject.quote(installed) + ");", null);
+                                + available + "," + JSONObject.quote(latest) + "," + JSONObject.quote(installed) + ","
+                                + requiresReinstall + ");", null);
                         }
                     });
                 } catch (Exception error) {
@@ -188,6 +198,21 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    @android.webkit.JavascriptInterface
+    public void openLatestRelease() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    startActivity(new android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://github.com/nekaaislam2525-tech/NAKAA-MOHAMMED-TV/releases/latest")));
+                } catch (Exception error) {
+                    Toast.makeText(MainActivity.this, "تعذر فتح صفحة الإصدارات الرسمية", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
     }
 
     private int compareVersions(String first, String second) {

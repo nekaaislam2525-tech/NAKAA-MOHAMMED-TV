@@ -1,19 +1,38 @@
 plugins { id 'com.android.application' }
 
+def appVersionName = System.getenv("APP_VERSION") ?: "1.4.0"
+def appVersionCode = (System.getenv("APP_VERSION_CODE") ?: "32").toInteger()
+def releaseKeystore = System.getenv("ANDROID_KEYSTORE_FILE")
+
 android {
     namespace 'com.nakaatv'
     compileSdk 35
     buildFeatures {
         buildConfig true
     }
+    signingConfigs {
+        release {
+            if (releaseKeystore) {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     defaultConfig {
         applicationId 'com.nakaatv'
         minSdk 23
         targetSdk 35
-        versionCode 32
-        versionName '1.4.0'
+        versionCode appVersionCode
+        versionName appVersionName
         buildConfigField "String", "SUPABASE_URL", "\"${System.getenv("SUPABASE_URL") ?: ""}\""
         buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", "\"${System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""}\""
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+        }
     }
 }
 
