@@ -867,48 +867,36 @@
     main.appendChild(root);
   }
 
+  function setupOnDemandView(){
+    var form=document.getElementById("tv-vod-form"),list=document.getElementById("tv-vod-list"),status=document.getElementById("tv-vod-status"),load=document.getElementById("tv-vod-load");
+    if(!form||!list||!status||!load)return;
+    var catalog={movies:[],series:[]},filter="movie",loadedAt=0,credentials=null;
+    function render(){clear(list);var items=filter==="series"?catalog.series:catalog.movies;if(filter==="cartoon")items=catalog.movies.filter(function(x){return /cartoon|animation|kids|children|كرتون|أطفال|رسوم/i.test((x.name||"")+" "+(x.category||""));});if(!items.length){list.appendChild(el("p","tv-match-empty","لا توجد عناصر في هذا التصنيف ضمن اشتراكك."));return;}items.forEach(function(item){var card=el("article","tv-vod-card","");if(item.logo&&/^https:\/\//i.test(item.logo)){var img=el("img","tv-vod-poster","");img.src=item.logo;img.alt="";img.loading="lazy";card.appendChild(img);}card.appendChild(el("strong","",item.name||"محتوى"));card.appendChild(el("small","tv-muted",item.category||""));var play=el("button","tv-admin-button",filter==="series"?"عرض الحلقات":"▶ مشاهدة");play.type="button";play.addEventListener("click",function(){if(!credentials){status.textContent="أعد إدخال بيانات Xtream لتحميل رابط التشغيل.";return;}try{if(filter==="series"){var eps=JSON.parse(window.AndroidSupabase.loadPersonalXtreamSeriesInfo(credentials.server,credentials.user,credentials.pass,String(item.id)));if(!eps.ok)throw new Error(eps.error);clear(list);(eps.episodes||[]).forEach(function(ep){var row=el("article","tv-vod-card","");row.appendChild(el("strong","",ep.name||"حلقة"));var btn=el("button","tv-admin-button","▶ تشغيل");btn.type="button";btn.addEventListener("click",function(){var r=JSON.parse(window.AndroidSupabase.openStreams(JSON.stringify([ep.url])));status.textContent=r.ok?"جارٍ تشغيل الحلقة.":(r.error||"تعذر التشغيل.");});row.appendChild(btn);list.appendChild(row);});status.textContent="تم تحميل "+(eps.episodes||[]).length+" حلقة.";}else{var r=JSON.parse(window.AndroidSupabase.buildPersonalXtreamVodUrl(credentials.server,credentials.user,credentials.pass,String(item.id),item.extension||"mp4","movie"));if(!r.ok)throw new Error(r.error);var opened=JSON.parse(window.AndroidSupabase.openStreams(JSON.stringify([r.url])));status.textContent=opened.ok?"جارٍ تشغيل الفيلم.":(opened.error||"تعذر التشغيل.");}}catch(e){status.textContent=e.message||"تعذر تشغيل المحتوى.";}});card.appendChild(play);list.appendChild(card);});}
+    function refresh(force){if(!force&&loadedAt&&Date.now()-loadedAt<86400000){status.textContent="القائمة حديثة؛ آخر تحديث خلال 24 ساعة.";return;}if(!credentials){status.textContent="أدخل بيانات Xtream لتحميل المحتوى.";return;}load.disabled=true;status.textContent="جارٍ تحديث القائمة...";try{var d=JSON.parse(window.AndroidSupabase.loadPersonalXtreamVod(credentials.server,credentials.user,credentials.pass));if(!d.ok)throw new Error(d.error);catalog.movies=d.movies||[];catalog.series=d.series||[];loadedAt=Date.now();render();status.textContent="تم تحديث القائمة: "+catalog.movies.length+" فيلم و"+catalog.series.length+" مسلسل. التحديث التالي بعد 24 ساعة.";}catch(e){status.textContent=e.message||"تعذر تحميل القائمة.";}load.disabled=false;}
+    form.addEventListener("submit",function(e){e.preventDefault();credentials={server:document.getElementById("tv-vod-server").value.trim().replace(/\/$/,""),user:document.getElementById("tv-vod-user").value.trim(),pass:document.getElementById("tv-vod-pass").value};refresh(true);});
+    var refreshButton=document.getElementById("tv-vod-refresh");if(refreshButton)refreshButton.addEventListener("click",function(){refresh(true);});
+    document.querySelectorAll("[data-vod-filter]").forEach(function(button){button.addEventListener("click",function(){filter=button.getAttribute("data-vod-filter");document.querySelectorAll("[data-vod-filter]").forEach(function(x){x.setAttribute("aria-pressed",String(x===button));});render();});});
+    window.NAKAA_TV_VOD={refreshIfNeeded:function(){if(loadedAt&&Date.now()-loadedAt<86400000)return;status.textContent="أدخل بيانات مزوّد Xtream للتحديث؛ كلمة المرور لا تُحفظ.";},refresh:function(){refresh(true);}};
+  }
   function setupMainNavigation(main) {
     if (!main || document.getElementById("tv-main-navigation")) return;
-    var nav=el("nav","tv-main-navigation","");
-    nav.id="tv-main-navigation"; nav.setAttribute("aria-label","التنقل الرئيسي");
-    var views=[
-      ["home","الرئيسية","tv-home-view"],
-      ["assistant","المساعد الذكي","tv-smart-assistant-view"],
-      ["channels","القنوات","tv-channels-view"],
-      ["matches","المباريات","tv-matches-view"],
-      ["plans","الاشتراكات","tv-plans-view"],
-      ["account","حسابي","tv-account"],
-      ["admin","الإدارة","tv-admin-view"]
-    ];
-    function show(name) {
-      views.forEach(function(item) {
-        var view=document.getElementById(item[2]);
-        if(view) view.hidden = item[0] !== name;
-        var button=nav.querySelector('[data-main-view="'+item[0]+'"]');
-        if(button) button.setAttribute("aria-current",item[0]===name?"page":"false");
-      });
-      if(name==="admin" && !isAdminSession()) { show("home"); return; }
-      if(name==="account") {
-        openAccountTab(hasVerifiedSession() ? "profile" : "login");
-        if (hasVerifiedSession()) refreshSessionAndCatalog();
-      }
-      if(name==="matches" && window.NAKAA_TV_MATCHES && typeof window.NAKAA_TV_MATCHES.refresh==="function") {
-        window.NAKAA_TV_MATCHES.refresh();
-      }
+    var nav=el("nav","tv-main-navigation",""); nav.id="tv-main-navigation";
+    var entry=document.getElementById("tv-entry-view");
+    var views=[["home","الرئيسية","tv-home-view"],["channels","بث مباشر","tv-channels-view"],["vod","بث مسجل","tv-vod-view"],["matches","نتائج المباريات","tv-matches-view"],["assistant","المساعد الذكي","tv-smart-assistant-view"],["plans","الاشتراك","tv-plans-view"],["account","حسابي","tv-account"],["admin","الإدارة","tv-admin-view"]];
+    function show(name){
+      if(entry) entry.hidden=name!=="entry"; nav.hidden=name==="entry";
+      views.forEach(function(item){var view=document.getElementById(item[2]);if(view)view.hidden=item[0]!==name;var button=nav.querySelector('[data-main-view="'+item[0]+'"]');if(button)button.setAttribute("aria-current",item[0]===name?"page":"false");});
+      if(name==="admin"&&!isAdminSession()){show("home");return;}
+      if(name==="account"){openAccountTab(hasVerifiedSession()?"profile":"login");if(hasVerifiedSession())refreshSessionAndCatalog();}
+      if(name==="matches"&&window.NAKAA_TV_MATCHES)window.NAKAA_TV_MATCHES.refresh();
+      if(name==="vod"&&window.NAKAA_TV_VOD)window.NAKAA_TV_VOD.refreshIfNeeded();
       window.scrollTo(0,0);
     }
-    views.forEach(function(item) {
-      var button=el("button","tv-main-nav-button",item[1]);
-      button.type="button"; button.setAttribute("data-main-view",item[0]);
-      button.addEventListener("click",function(){show(item[0]);});
-      if(item[0]==="admin" && !isAdminSession()) button.hidden=true;
-      nav.appendChild(button);
-    });
+    views.forEach(function(item){var button=el("button","tv-main-nav-button",item[1]);button.type="button";button.setAttribute("data-main-view",item[0]);button.addEventListener("click",function(){show(item[0]);});if(item[0]==="admin"&&!isAdminSession())button.hidden=true;nav.appendChild(button);});
     main.insertBefore(nav,main.firstChild);
-    document.querySelectorAll("[data-open-main-view]").forEach(function(button){
-      button.addEventListener("click",function(){show(button.getAttribute("data-open-main-view"));});
-    });
-    show("home");
+    document.querySelectorAll("[data-open-main-view]").forEach(function(button){button.addEventListener("click",function(){show(button.getAttribute("data-open-main-view"));});});
+    document.querySelectorAll("[data-entry-action]").forEach(function(button){button.addEventListener("click",function(){var action=button.getAttribute("data-entry-action");if(action==="guest"){show("home");}else if(action==="plans"){show("plans");}else{show("account");openAccountTab(action==="signup"?"signup":"login");}});});
+    window.NAKAA_TV_NAV={show:show}; show("entry");
   }
 
   function renderAdmin(data) {
@@ -2091,6 +2079,7 @@
   }
 
   addAccountSection(document.querySelector("main"));
+  setupOnDemandView();
   setupApplicationSettings();
   setupMatchCenter();
   addAdminSection(document.querySelector("main"));
