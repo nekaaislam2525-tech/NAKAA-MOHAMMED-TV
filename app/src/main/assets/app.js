@@ -1683,10 +1683,13 @@
     var details = document.getElementById("tv-match-details");
     var detailsBody = document.getElementById("tv-match-details-body");
     var activeFilter = "live";
+    var activeSport = "football";
     var matches = [];
     var busy = false;
     var timer = null;
-    var endpoint = "https://sportscore.com/api/widget/matches/?sport=football&limit=50";
+    function matchesEndpoint() { return "https://sportscore.com/api/widget/matches/?sport=" + activeSport + "&limit=50"; }
+    function cacheKey() { return "nm_tv_match_cache_v2_" + activeSport; }
+    function sportLabel() { return ({football:"كرة القدم",basketball:"كرة السلة",cricket:"الكريكيت",tennis:"التنس"})[activeSport] || "الرياضة"; }
 
     if (!root || !list) return;
 
@@ -1862,10 +1865,10 @@
       if (refresh) { refresh.disabled = true; refresh.textContent = "⏳ جارٍ التحديث"; }
       if (manual || !matches.length) setStatus("جارٍ جلب النتائج والمواعيد...");
       try {
-        var fixturesUrl = "https://sportscore.com/api/v1/fixtures/?sport=football&date=" +
+        var fixturesUrl = "https://sportscore.com/api/v1/fixtures/?sport=" + activeSport + "&date=" +
           encodeURIComponent(algeriaDateKey()) + "&limit=50&src=n-m-tv";
         var responses = await Promise.allSettled([
-          fetch(endpoint + "&src=n-m-tv", { method: "GET", cache: "no-store" }),
+          fetch(matchesEndpoint() + "&src=n-m-tv", { method: "GET", cache: "no-store" }),
           fetch(fixturesUrl, { method: "GET", cache: "no-store" })
         ]);
         var lists = [];
@@ -1880,18 +1883,18 @@
         }
         if (failures === responses.length) throw new Error("تعذر الاتصال بمصدر النتائج");
         matches = mergeMatchLists(lists);
-        try { localStorage.setItem("nm_tv_match_cache_v1", JSON.stringify({ savedAt: Date.now(), matches: matches })); } catch (cacheError) {}
+        try { localStorage.setItem(cacheKey(), JSON.stringify({ savedAt: Date.now(), sport: activeSport, matches: matches })); } catch (cacheError) {}
         renderMatches();
         var now = new Date();
         var stamp = new Intl.DateTimeFormat("ar-DZ", { timeZone: "Africa/Algiers", hour: "2-digit", minute: "2-digit" }).format(now);
         var updated = document.getElementById("tv-match-updated");
         if (updated) updated.textContent = stamp;
-        setStatus(matches.length ? "تم تحديث المباريات والنتائج. التحديث التلقائي يعمل كل دقيقة." :
-          "لا توجد مباريات مسجلة لهذا اليوم حالياً.");
+        setStatus(matches.length ? "تم تحديث "+sportLabel()+". التحديث التلقائي يعمل كل دقيقة." :
+          "لا توجد مباريات مسجلة في "+sportLabel()+" لهذا اليوم حالياً.");
       } catch (error) {
         if (!matches.length) {
           try {
-            var cached = JSON.parse(localStorage.getItem("nm_tv_match_cache_v1") || "{}");
+            var cached = JSON.parse(localStorage.getItem(cacheKey()) || "{}");
             if (Array.isArray(cached.matches)) matches = cached.matches;
           } catch (cacheError) {}
         }
@@ -1956,7 +1959,7 @@
       var id = match.id || match.match_id || match.fixture_id || match.slug;
       if (!id) { clear(detailsBody); detailsBody.appendChild(el("p", "", "لا يتوفر معرّف لتفاصيل هذه المباراة.")); return; }
       try {
-        var response = await fetch("https://sportscore.com/api/widget/match/?sport=football&id=" +
+        var response = await fetch("https://sportscore.com/api/widget/match/?sport=" + activeSport + "&id=" +
           encodeURIComponent(String(id)) + "&src=n-m-tv", { method: "GET", cache: "no-store" });
         if (!response.ok) throw new Error("HTTP " + response.status);
         var payload = await response.json();
@@ -1986,6 +1989,18 @@
           item.setAttribute("aria-pressed", String(item === button));
         });
         renderMatches();
+      });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll("[data-match-sport]"), function(button) {
+      button.addEventListener("click", function() {
+        var next = button.getAttribute("data-match-sport");
+        if (["football","basketball","cricket","tennis"].indexOf(next) < 0 || next === activeSport) return;
+        activeSport = next; matches = []; activeFilter = "live";
+        root.querySelectorAll("[data-match-sport]").forEach(function(item) { item.setAttribute("aria-pressed", String(item === button)); });
+        root.querySelectorAll("[data-match-filter]").forEach(function(item) { item.setAttribute("aria-pressed", String(item.getAttribute("data-match-filter") === "live")); });
+        if (details) details.hidden = true;
+        try { var cachedSport = JSON.parse(localStorage.getItem(cacheKey()) || "{}"); if (Array.isArray(cachedSport.matches)) { matches = cachedSport.matches; renderMatches(); setStatus("نعرض آخر بيانات "+sportLabel()+" المحفوظة، جارٍ التحديث..."); } else { renderMatches(); setStatus("جارٍ تحميل "+sportLabel()+"..."); } } catch(e) { renderMatches(); }
+        loadMatches(true);
       });
     });
     if (search) search.addEventListener("input", renderMatches);
